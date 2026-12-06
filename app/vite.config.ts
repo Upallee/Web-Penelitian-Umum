@@ -63,7 +63,7 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         cleanupOutdatedCaches: true,
-        navigateFallbackDenylist: [/^\/version\.json/, /^\/api/],
+        navigateFallbackDenylist: [/^\/version\.json/, /^\/api/, /^\/privacy\.html/, /^\/terms\.html/],
       },
     }),
     emitVersionJsonPlugin(),
