@@ -1,0 +1,16 @@
+function inferGithubRepoFromLocation(): string {
+  if (typeof window === 'undefined') return '';
+  const { hostname, pathname } = window.location;
+  if (hostname.endsWith('.github.io')) {
+    const owner = hostname.replace(/\.github\.io$/, '');
+    const repo = pathname.split('/').filter(Boolean)[0];
+    if (owner && repo) return `${owner}/${repo}`;
+  }
+  return '';
+}
+
+export const SYSTEM_CONFIG = {
+  serverUrl: (import.meta.env?.VITE_SERVER_URL || 'http://localhost:4000').trim(),
+  googleClientId: (import.meta.env?.VITE_GOOGLE_CLIENT_ID || '').trim(),
+  githubRepo: (import.meta.env?.VITE_GITHUB_REPO || '').trim() || inferGithubRepoFromLocation(),
+};

@@ -1,0 +1,479 @@
+import { useEffect, useState } from 'react';
+import { Dices, Plus, Sparkles, Trash2, X } from 'lucide-react';
+import type {
+  DesignType,
+  FactorLevel,
+  ParameterDefinition,
+  ParameterSchema,
+  ResearchProject,
+  ResearchTemplateItem,
+} from '../types/research';
+import { generateRandomizedLayout, todayIso } from '../utils/designUtils';
+import { fetchResearchTemplates } from '../services/serverApi';
+
+interface Props {
+  open: boolean;
+  serverUrl: string;
+  initialProject?: ResearchProject | null;
+  onClose: () => void;
+  onSave: (project: ResearchProject, initialParameters?: ParameterDefinition[]) => Promise<void>;
+}
+
+const DEFAULT_F1: FactorLevel[] = [
+  { code: 'P0', fieldCode: 'P0', description: 'Kontrol' },
+  { code: 'P1', fieldCode: 'P1', description: 'Perlakuan 1' },
+  { code: 'P2', fieldCode: 'P2', description: 'Perlakuan 2' },
+];
+
+const DEFAULT_F2: FactorLevel[] = [
+  { code: 'B0', fieldCode: 'B0', description: 'Tanpa Tambahan' },
+  { code: 'B1', fieldCode: 'B1', description: 'Dosis 1' },
+  { code: 'B2', fieldCode: 'B2', description: 'Dosis 2' },
+];
+
+export function ProjectWizardModal({ open, serverUrl, initialProject, onClose, onSave }: Props) {
+  const [templates, setTemplates] = useState<ResearchTemplateItem[]>([]);
+  const [name, setName] = useState('');
+  const [commodity, setCommodity] = useState('');
+  const [designType, setDesignType] = useState<DesignType>('RAKL_2F');
+  const [factor1Name, setFactor1Name] = useState('Faktor 1');
+  const [factor1Levels, setFactor1Levels] = useState<FactorLevel[]>(DEFAULT_F1);
+  const [factor2Name, setFactor2Name] = useState('Faktor 2');
+  const [factor2Levels, setFactor2Levels] = useState<FactorLevel[]>(DEFAULT_F2);
+  const [replications, setReplications] = useState(3);
+  const [samplesPerPlot, setSamplesPerPlot] = useState(4);
+  const [plantingDate, setPlantingDate] = useState(todayIso());
+  const [surveyorsText, setSurveyorsText] = useState('Peneliti 1');
+  const [plotLayout, setPlotLayout] = useState<Record<string, string[]>>({});
+  const [pendingParams, setPendingParams] = useState<ParameterSchema[] | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    fetchResearchTemplates(serverUrl).then((res) => setTemplates(res.items));
+
+    if (initialProject) {
+      setName(initialProject.name);
+      setCommodity(initialProject.commodity);
+      setDesignType(initialProject.designType);
+      setFactor1Name(initialProject.factor1Name);
+      setFactor1Levels(initialProject.factor1Levels);
+      setFactor2Name(initialProject.factor2Name);
+      setFactor2Levels(initialProject.factor2Levels);
+      setReplications(initialProject.replications);
+      setSamplesPerPlot(initialProject.samplesPerPlot);
+      setPlantingDate(initialProject.plantingDate);
+      setSurveyorsText(initialProject.surveyors.join(', '));
+      setPlotLayout(initialProject.plotLayout);
+      setPendingParams(null);
+    } else {
+      setName('');
+      setCommodity('Kedelai / Umum');
+      setDesignType('RAKL_2F');
+      setFactor1Name('Varietas / Faktor A');
+      setFactor1Levels(DEFAULT_F1);
+      setFactor2Name('Perlakuan / Faktor B');
+      setFactor2Levels(DEFAULT_F2);
+      setReplications(3);
+      setSamplesPerPlot(4);
+      setPlantingDate(todayIso());
+      setSurveyorsText('Peneliti Utama');
+      setPlotLayout(
+        generateRandomizedLayout({
+          designType: 'RAKL_2F',
+          factor1Levels: DEFAULT_F1,
+          factor2Levels: DEFAULT_F2,
+          replications: 3,
+        })
+      );
+      setPendingParams(null);
+    }
+  }, [open, initialProject, serverUrl]);
+
+  if (!open) return null;
+
+  const regenerateLayout = (
+    nextDesign = designType,
+    nextF1 = factor1Levels,
+    nextF2 = factor2Levels,
+    nextRep = replications
+  ) => {
+    setPlotLayout(
+      generateRandomizedLayout({
+        designType: nextDesign,
+        factor1Levels: nextF1,
+        factor2Levels: nextF2,
+        replications: nextRep,
+      })
+    );
+  };
+
+  const applyTemplate = (tpl: ResearchTemplateItem) => {
+    setName(tpl.name);
+    setCommodity(tpl.commodity);
+    setDesignType(tpl.config.designType);
+    setFactor1Name(tpl.config.factor1Name);
+    setFactor1Levels(tpl.config.factor1Levels);
+    setFactor2Name(tpl.config.factor2Name);
+    setFactor2Levels(tpl.config.factor2Levels);
+    setReplications(tpl.config.replications);
+    setSamplesPerPlot(tpl.config.samplesPerPlot);
+    setPendingParams(tpl.parameters);
+    regenerateLayout(
+      tpl.config.designType,
+      tpl.config.factor1Levels,
+      tpl.config.factor2Levels,
+      tpl.config.replications
+    );
+  };
+
+  const updateFactorLevel = (
+    which: 1 | 2,
+    idx: number,
+    patch: Partial<FactorLevel>
+  ) => {
+    const list = which === 1 ? [...factor1Levels] : [...factor2Levels];
+    list[idx] = { ...list[idx], ...patch };
+    if (which === 1) {
+      setFactor1Levels(list);
+      regenerateLayout(designType, list, factor2Levels, replications);
+    } else {
+      setFactor2Levels(list);
+      regenerateLayout(designType, factor1Levels, list, replications);
+    }
+  };
+
+  const addFactorLevel = (which: 1 | 2) => {
+    if (which === 1) {
+      const nextIdx = factor1Levels.length;
+      const next = [...factor1Levels, { code: `A${nextIdx}`, fieldCode: `A${nextIdx}`, description: `Taraf ${nextIdx}` }];
+      setFactor1Levels(next);
+      regenerateLayout(designType, next, factor2Levels, replications);
+    } else {
+      const nextIdx = factor2Levels.length;
+      const next = [...factor2Levels, { code: `B${nextIdx}`, fieldCode: `B${nextIdx}`, description: `Taraf ${nextIdx}` }];
+      setFactor2Levels(next);
+      regenerateLayout(designType, factor1Levels, next, replications);
+    }
+  };
+
+  const removeFactorLevel = (which: 1 | 2, idx: number) => {
+    if (which === 1 && factor1Levels.length > 2) {
+      const next = factor1Levels.filter((_, i) => i !== idx);
+      setFactor1Levels(next);
+      regenerateLayout(designType, next, factor2Levels, replications);
+    }
+    if (which === 2 && factor2Levels.length > 2) {
+      const next = factor2Levels.filter((_, i) => i !== idx);
+      setFactor2Levels(next);
+      regenerateLayout(designType, factor1Levels, next, replications);
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) return;
+    setSaving(true);
+    try {
+      const now = new Date().toISOString();
+      const projectId = initialProject?.id || `proj-${crypto.randomUUID().slice(0, 10)}`;
+      const surveyors = surveyorsText
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+
+      const project: ResearchProject = {
+        id: projectId,
+        name: name.trim(),
+        commodity: commodity.trim() || 'Umum',
+        designType,
+        factor1Name: factor1Name.trim() || 'Faktor 1',
+        factor1Levels,
+        factor2Name: designType === 'RAKL_2F' ? factor2Name.trim() || 'Faktor 2' : '',
+        factor2Levels: designType === 'RAKL_2F' ? factor2Levels : [],
+        replications: Math.max(1, Number(replications) || 3),
+        samplesPerPlot: Math.max(1, Number(samplesPerPlot) || 1),
+        plantingDate,
+        surveyors: surveyors.length > 0 ? surveyors : ['Peneliti'],
+        plotLayout:
+          Object.keys(plotLayout).length > 0
+            ? plotLayout
+            : generateRandomizedLayout({ designType, factor1Levels, factor2Levels, replications }),
+        createdAt: initialProject?.createdAt || now,
+        updatedAt: now,
+      };
+
+      const mappedParams: ParameterDefinition[] | undefined =
+        !initialProject && pendingParams
+          ? pendingParams.map((schema, index) => ({
+              ...schema,
+              id: `param-${crypto.randomUUID().slice(0, 10)}`,
+              projectId,
+              order: index,
+              createdAt: now,
+            }))
+          : undefined;
+
+      await onSave(project, mappedParams);
+      onClose();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const totalPlots =
+    (designType === 'RAKL_2F' ? factor1Levels.length * factor2Levels.length : factor1Levels.length) *
+    replications;
+
+  return (
+    <div className="modal-backdrop" role="dialog" aria-modal="true">
+      <div className="modal-sheet">
+        <div className="section-header" style={{ marginBottom: 14 }}>
+          <h2 style={{ margin: 0, fontSize: 18 }}>
+            {initialProject ? 'Edit Rancangan Penelitian' : 'Buat Penelitian Baru'}
+          </h2>
+          <button type="button" className="btn btn--ghost btn--sm" onClick={onClose} aria-label="Tutup">
+            <X size={18} />
+          </button>
+        </div>
+
+        {!initialProject && templates.length > 0 && (
+          <div className="card" style={{ marginBottom: 14, background: 'var(--surface-muted)' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--leaf-dark)', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
+              <Sparkles size={14} /> Mulai Cepat dari Template Penelitian
+            </div>
+            <div className="chip-row">
+              {templates.map((tpl) => (
+                <button
+                  key={tpl.id}
+                  type="button"
+                  className="chip"
+                  onClick={() => applyTemplate(tpl)}
+                  style={{ fontSize: 12 }}
+                >
+                  {tpl.name}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit}>
+          <div className="field-group">
+            <label className="field-label">Judul / Nama Penelitian *</label>
+            <input
+              className="input"
+              required
+              placeholder="Mis. Pengaruh Pupuk Organik Cair pada Pertumbuhan Cabai"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+            <div className="field-group">
+              <label className="field-label">Komoditas</label>
+              <input
+                className="input"
+                placeholder="Cabai / Kedelai / Padi"
+                value={commodity}
+                onChange={(e) => setCommodity(e.target.value)}
+              />
+            </div>
+            <div className="field-group">
+              <label className="field-label">Tanggal Tanam (HST)</label>
+              <input
+                type="date"
+                className="input"
+                value={plantingDate}
+                onChange={(e) => setPlantingDate(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="field-group">
+            <label className="field-label">Rancangan Percobaan (RAKL)</label>
+            <div className="chip-row">
+              <button
+                type="button"
+                className={`chip ${designType === 'RAKL_1F' ? 'chip--active' : ''}`}
+                onClick={() => {
+                  setDesignType('RAKL_1F');
+                  regenerateLayout('RAKL_1F', factor1Levels, factor2Levels, replications);
+                }}
+              >
+                RAKL 1 Faktor
+              </button>
+              <button
+                type="button"
+                className={`chip ${designType === 'RAKL_2F' ? 'chip--active' : ''}`}
+                onClick={() => {
+                  setDesignType('RAKL_2F');
+                  regenerateLayout('RAKL_2F', factor1Levels, factor2Levels, replications);
+                }}
+              >
+                RAKL Faktorial (2 Faktor)
+              </button>
+            </div>
+          </div>
+
+          <div className="card" style={{ marginBottom: 12, background: 'var(--surface-muted)' }}>
+            <div className="field-group" style={{ marginBottom: 8 }}>
+              <label className="field-label">Nama Faktor 1</label>
+              <input className="input" value={factor1Name} onChange={(e) => setFactor1Name(e.target.value)} />
+            </div>
+            {factor1Levels.map((lvl, idx) => (
+              <div key={idx} style={{ display: 'grid', gridTemplateColumns: '70px 70px 1fr auto', gap: 6, marginBottom: 6 }}>
+                <input
+                  className="input mono"
+                  placeholder="Skripsi"
+                  value={lvl.code}
+                  onChange={(e) => updateFactorLevel(1, idx, { code: e.target.value })}
+                  title="Kode Skripsi"
+                />
+                <input
+                  className="input mono"
+                  placeholder="Lahan"
+                  value={lvl.fieldCode}
+                  onChange={(e) => updateFactorLevel(1, idx, { fieldCode: e.target.value })}
+                  title="Kode Label Lahan"
+                />
+                <input
+                  className="input"
+                  placeholder="Keterangan taraf"
+                  value={lvl.description}
+                  onChange={(e) => updateFactorLevel(1, idx, { description: e.target.value })}
+                />
+                <button
+                  type="button"
+                  className="btn btn--ghost btn--sm"
+                  disabled={factor1Levels.length <= 2}
+                  onClick={() => removeFactorLevel(1, idx)}
+                >
+                  <Trash2 size={15} />
+                </button>
+              </div>
+            ))}
+            <button type="button" className="btn btn--secondary btn--sm" onClick={() => addFactorLevel(1)}>
+              <Plus size={14} /> Tambah Taraf Faktor 1
+            </button>
+          </div>
+
+          {designType === 'RAKL_2F' && (
+            <div className="card" style={{ marginBottom: 12, background: 'var(--surface-muted)' }}>
+              <div className="field-group" style={{ marginBottom: 8 }}>
+                <label className="field-label">Nama Faktor 2</label>
+                <input className="input" value={factor2Name} onChange={(e) => setFactor2Name(e.target.value)} />
+              </div>
+              {factor2Levels.map((lvl, idx) => (
+                <div key={idx} style={{ display: 'grid', gridTemplateColumns: '70px 70px 1fr auto', gap: 6, marginBottom: 6 }}>
+                  <input
+                    className="input mono"
+                    placeholder="Skripsi"
+                    value={lvl.code}
+                    onChange={(e) => updateFactorLevel(2, idx, { code: e.target.value })}
+                  />
+                  <input
+                    className="input mono"
+                    placeholder="Lahan"
+                    value={lvl.fieldCode}
+                    onChange={(e) => updateFactorLevel(2, idx, { fieldCode: e.target.value })}
+                  />
+                  <input
+                    className="input"
+                    placeholder="Keterangan taraf"
+                    value={lvl.description}
+                    onChange={(e) => updateFactorLevel(2, idx, { description: e.target.value })}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn--ghost btn--sm"
+                    disabled={factor2Levels.length <= 2}
+                    onClick={() => removeFactorLevel(2, idx)}
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                </div>
+              ))}
+              <button type="button" className="btn btn--secondary btn--sm" onClick={() => addFactorLevel(2)}>
+                <Plus size={14} /> Tambah Taraf Faktor 2
+              </button>
+            </div>
+          )}
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+            <div className="field-group">
+              <label className="field-label">Jumlah Ulangan (Blok)</label>
+              <input
+                type="number"
+                min={1}
+                max={12}
+                className="input mono"
+                value={replications}
+                onChange={(e) => {
+                  const val = Math.max(1, Number(e.target.value) || 1);
+                  setReplications(val);
+                  regenerateLayout(designType, factor1Levels, factor2Levels, val);
+                }}
+              />
+            </div>
+            <div className="field-group">
+              <label className="field-label">Sampel / Petak</label>
+              <input
+                type="number"
+                min={1}
+                max={30}
+                className="input mono"
+                value={samplesPerPlot}
+                onChange={(e) => setSamplesPerPlot(Math.max(1, Number(e.target.value) || 1))}
+              />
+            </div>
+          </div>
+
+          <div className="field-group">
+            <label className="field-label">Daftar Pencatat / Tim (pisahkan koma)</label>
+            <input
+              className="input"
+              value={surveyorsText}
+              onChange={(e) => setSurveyorsText(e.target.value)}
+              placeholder="Mis. Hafiz, Budi, Sari"
+            />
+          </div>
+
+          <div className="card" style={{ marginBottom: 14 }}>
+            <div className="section-header" style={{ marginBottom: 8 }}>
+              <span className="field-label">Denah Acak Petak ({totalPlots} Petak)</span>
+              <button
+                type="button"
+                className="btn btn--secondary btn--sm"
+                onClick={() => regenerateLayout()}
+              >
+                <Dices size={14} /> Acak Ulang
+              </button>
+            </div>
+            <div className="denah-scroll">
+              <div className="denah-grid">
+                {Object.entries(plotLayout).map(([rep, codes]) => (
+                  <div key={rep} className="denah-rep">
+                    <div className="denah-rep__title">{rep}</div>
+                    <div className="denah-plots">
+                      {codes.map((c, i) => (
+                        <span key={`${rep}-${i}`} className="badge badge--leaf" style={{ justifyContent: 'center' }}>
+                          {c}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <button type="submit" className="btn btn--primary btn--full" disabled={saving}>
+            {saving ? 'Menyimpan...' : initialProject ? 'Simpan Perubahan Proyek' : 'Buat Penelitian'}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}

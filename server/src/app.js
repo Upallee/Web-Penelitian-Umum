@@ -1,0 +1,647 @@
+import { randomUUID, createHash } from 'node:crypto';
+import express from 'express';
+import cors from 'cors';
+import { createDatabase } from './db.js';
+import { seedOfficialTemplates } from './seed.js';
+import {
+  extractBearerUser,
+  hashPassword,
+  requireAuth,
+  signToken,
+  verifyPassword,
+} from './auth.js';
+
+function computeFingerprint(name, schema) {
+  const normalized = JSON.stringify({
+    name: (name || '').trim().toLowerCase(),
+    scope: schema.scope || 'per_sampel',
+    inputType: schema.inputType || 'number',
+    unit: (schema.unit || '').trim().toLowerCase(),
+    subSampleCount: schema.subSampleCount || 1,
+    metrics: (schema.metrics || []).map((m) => m.key),
+    categories: (schema.categories || []).map((c) => c.key),
+  });
+  return createHash('sha256').update(normalized).digest('hex').slice(0, 24);
+}
+
+export async function createApp({ dbUrl, authToken } = {}) {
+  const db = await createDatabase({ dbUrl, authToken });
+  await seedOfficialTemplates(db);
+
+  const app = express();
+  app.use(cors());
+  app.use(express.json({ limit: '10mb' }));
+
+  const adminKey = process.env.ADMIN_KEY || 'agronote-admin-dev';
+
+  app.get('/api/health', async (_req, res) => {
+    await db.get('SELECT 1 AS ok');
+    res.json({ ok: true, service: 'agronote-server', timestamp: new Date().toISOString() });
+  });
+
+  // ──────────────────────────────────────────────────
+  // Auth & User Telemetry (Login tracking)
+  // ──────────────────────────────────────────────────
+  app.post('/api/auth/register', async (req, res) => {
+    const { email, password, name, institution = '', platform = 'web', appVersion = '1.0.0' } = req.body || {};
+    if (!email || !password || !name) {
+      return res.status(400).json({ error: 'Nama, email, dan password wajib diisi.' });
+    }
+    if (String(password).length < 6) {
+      return res.status(400).json({ error: 'Password minimal 6 karakter.' });
+    }
+
+    const cleanEmail = String(email).trim().toLowerCase();
+    const existing = await db.get('SELECT id FROM users WHERE email = ?', [cleanEmail]);
+    if (existing) {
+      return res.status(409).json({ error: 'Email sudah terdaftar. Silakan login.' });
+    }
+
+    const id = randomUUID();
+    const now = new Date().toISOString();
+    const passwordHash = hashPassword(String(password));
+
+    await db.run(
+      `INSERT INTO users (id, email, name, institution, password_hash, auth_provider, role, created_at, last_login_at)
+       VALUES (?, ?, ?, ?, ?, 'server', 'researcher', ?, ?)`,
+      [id, cleanEmail, String(name).trim(), String(institution).trim(), passwordHash, now, now]
+    );
+
+    await db.run(
+      `INSERT INTO login_events (id, user_id, platform, app_version, created_at)
+       VALUES (?, ?, ?, ?, ?)`,
+      [randomUUID(), id, String(platform), String(appVersion), now]
+    );
+
+    const user = { id, email: cleanEmail, name: String(name).trim(), institution: String(institution).trim(), role: 'researcher' };
+    const token = signToken(user);
+    return res.status(201).json({ token, user });
+  });
+
+  app.post('/api/auth/login', async (req, res) => {
+    const { email, password, platform = 'web', appVersion = '1.0.0' } = req.body || {};
+    if (!email || !password) {
+      return res.status(400).json({ error: 'Email dan password wajib diisi.' });
+    }
+
+    const cleanEmail = String(email).trim().toLowerCase();
+    const row = await db.get('SELECT * FROM users WHERE email = ?', [cleanEmail]);
+    if (!row || !verifyPassword(String(password), String(row.password_hash))) {
+      return res.status(401).json({ error: 'Email atau password salah.' });
+    }
+
+    const now = new Date().toISOString();
+    await db.run('UPDATE users SET last_login_at = ? WHERE id = ?', [now, row.id]);
+    await db.run(
+      `INSERT INTO login_events (id, user_id, platform, app_version, created_at)
+       VALUES (?, ?, ?, ?, ?)`,
+      [randomUUID(), row.id, String(platform), String(appVersion), now]
+    );
+
+    const user = {
+      id: row.id,
+      email: row.email,
+      name: row.name,
+      institution: row.institution,
+      role: row.role,
+    };
+    const token = signToken(user);
+    return res.json({ token, user });
+  });
+
+  app.get('/api/auth/me', requireAuth, async (req, res) => {
+    const row = await db.get(
+      'SELECT id, email, name, institution, role, created_at, last_login_at FROM users WHERE id = ?',
+      [req.user.id]
+    );
+    if (!row) return res.status(404).json({ error: 'Pengguna tidak ditemukan.' });
+    return res.json({ user: row });
+  });
+
+  // Auto-telemetry for Local Profile & Google Sign-In users
+  app.post('/api/auth/identify', async (req, res) => {
+    const {
+      deviceUserId,
+      name,
+      email = '',
+      institution = '',
+      authProvider = 'local',
+      platform = 'web',
+      appVersion = '1.0.0',
+    } = req.body || {};
+
+    if (!name) {
+      return res.status(400).json({ error: 'Nama pengguna wajib diisi.' });
+    }
+
+    const now = new Date().toISOString();
+    const cleanEmail = email
+      ? String(email).trim().toLowerCase()
+      : `${String(deviceUserId || randomUUID()).toLowerCase()}@local.agronote`;
+
+    const existing = await db.get('SELECT id FROM users WHERE email = ?', [cleanEmail]);
+    let userId = existing?.id ? String(existing.id) : null;
+
+    if (userId) {
+      await db.run(
+        'UPDATE users SET name = ?, institution = ?, last_login_at = ? WHERE id = ?',
+        [String(name).trim(), String(institution).trim(), now, userId]
+      );
+    } else {
+      userId = randomUUID();
+      await db.run(
+        `INSERT INTO users (id, email, name, institution, password_hash, auth_provider, role, created_at, last_login_at)
+         VALUES (?, ?, ?, ?, '', ?, 'researcher', ?, ?)`,
+        [userId, cleanEmail, String(name).trim(), String(institution).trim(), String(authProvider), now, now]
+      );
+    }
+
+    await db.run(
+      `INSERT INTO login_events (id, user_id, platform, app_version, created_at)
+       VALUES (?, ?, ?, ?, ?)`,
+      [randomUUID(), userId, String(platform), String(appVersion), now]
+    );
+
+    return res.json({ ok: true, userId });
+  });
+
+  // ──────────────────────────────────────────────────
+  // Community Parameter Template Bank
+  // ──────────────────────────────────────────────────
+  app.get('/api/templates/parameters', async (req, res) => {
+    const { q = '', category = '', commodity = '' } = req.query;
+    const clauses = [];
+    const params = [];
+
+    if (category && category !== 'all') {
+      clauses.push('category = ?');
+      params.push(String(category));
+    }
+    if (commodity && commodity !== 'all') {
+      clauses.push('LOWER(commodity) LIKE ?');
+      params.push(`%${String(commodity).toLowerCase()}%`);
+    }
+    if (q) {
+      clauses.push('(LOWER(name) LIKE ? OR LOWER(description) LIKE ? OR LOWER(commodity) LIKE ?)');
+      const term = `%${String(q).toLowerCase()}%`;
+      params.push(term, term, term);
+    }
+
+    const whereSql = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
+    const rows = await db.all(
+      `SELECT id, name, category, commodity, description, schema_json, author_name, is_official, usage_count, created_at
+       FROM parameter_templates
+       ${whereSql}
+       ORDER BY is_official DESC, usage_count DESC, created_at DESC
+       LIMIT 150`,
+      params
+    );
+
+    const items = rows.map((r) => ({
+      id: r.id,
+      name: r.name,
+      category: r.category,
+      commodity: r.commodity,
+      description: r.description,
+      schema: JSON.parse(String(r.schema_json)),
+      authorName: r.author_name,
+      isOfficial: Boolean(r.is_official),
+      usageCount: Number(r.usage_count),
+      createdAt: r.created_at,
+    }));
+
+    res.json({ items });
+  });
+
+  app.post('/api/templates/parameters', async (req, res) => {
+    const user = extractBearerUser(req);
+    const { name, category = 'pertumbuhan', commodity = 'Umum', description = '', schema } = req.body || {};
+
+    if (!name || !schema || typeof schema !== 'object') {
+      return res.status(400).json({ error: 'Nama parameter dan schema wajib diisi.' });
+    }
+
+    const cleanName = String(name).trim();
+    const fingerprint = computeFingerprint(cleanName, schema);
+    const now = new Date().toISOString();
+
+    const existing = await db.get(
+      'SELECT id, usage_count FROM parameter_templates WHERE fingerprint = ?',
+      [fingerprint]
+    );
+    if (existing) {
+      await db.run(
+        'UPDATE parameter_templates SET usage_count = usage_count + 1, updated_at = ? WHERE id = ?',
+        [now, existing.id]
+      );
+      return res.json({
+        id: existing.id,
+        duplicated: true,
+        usageCount: Number(existing.usage_count) + 1,
+      });
+    }
+
+    const id = `tpl-${randomUUID().slice(0, 12)}`;
+    const authorId = user?.id || null;
+    const authorName = user?.name || String(req.body?.authorName || 'Peneliti Anonim').trim();
+
+    await db.run(
+      `INSERT INTO parameter_templates
+        (id, fingerprint, name, category, commodity, description, schema_json, author_id, author_name, is_official, usage_count, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 1, ?, ?)`,
+      [
+        id,
+        fingerprint,
+        cleanName,
+        String(category).trim(),
+        String(commodity).trim() || 'Umum',
+        String(description).trim(),
+        JSON.stringify(schema),
+        authorId,
+        authorName,
+        now,
+        now,
+      ]
+    );
+
+    return res.status(201).json({
+      id,
+      duplicated: false,
+      name: cleanName,
+      category,
+      commodity,
+      description,
+      schema,
+      authorName,
+      isOfficial: false,
+      usageCount: 1,
+      createdAt: now,
+    });
+  });
+
+  app.post('/api/templates/parameters/:id/use', async (req, res) => {
+    const { id } = req.params;
+    const result = await db.run(
+      'UPDATE parameter_templates SET usage_count = usage_count + 1 WHERE id = ?',
+      [id]
+    );
+    if (result.changes === 0) {
+      return res.status(404).json({ error: 'Template parameter tidak ditemukan.' });
+    }
+    res.json({ ok: true });
+  });
+
+  // ──────────────────────────────────────────────────
+  // Community Research Templates
+  // ──────────────────────────────────────────────────
+  app.get('/api/templates/researches', async (_req, res) => {
+    const rows = await db.all(
+      `SELECT id, name, commodity, design_type, description, config_json, parameters_json, author_name, is_official, usage_count, created_at
+       FROM research_templates
+       ORDER BY is_official DESC, usage_count DESC, created_at DESC
+       LIMIT 100`
+    );
+
+    const items = rows.map((r) => ({
+      id: r.id,
+      name: r.name,
+      commodity: r.commodity,
+      designType: r.design_type,
+      description: r.description,
+      config: JSON.parse(String(r.config_json)),
+      parameters: JSON.parse(String(r.parameters_json)),
+      authorName: r.author_name,
+      isOfficial: Boolean(r.is_official),
+      usageCount: Number(r.usage_count),
+      createdAt: r.created_at,
+    }));
+
+    res.json({ items });
+  });
+
+  app.post('/api/templates/researches', async (req, res) => {
+    const user = extractBearerUser(req);
+    const { name, commodity = 'Umum', designType = 'RAKL_2F', description = '', config, parameters } = req.body || {};
+    if (!name || !config || !Array.isArray(parameters)) {
+      return res.status(400).json({ error: 'Nama, config rancangan, dan daftar parameter wajib diisi.' });
+    }
+    const id = `res-${randomUUID().slice(0, 12)}`;
+    const now = new Date().toISOString();
+    const authorId = user?.id || null;
+    const authorName = user?.name || String(req.body?.authorName || 'Peneliti Anonim').trim();
+
+    await db.run(
+      `INSERT INTO research_templates
+        (id, name, commodity, design_type, description, config_json, parameters_json, author_id, author_name, is_official, usage_count, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 1, ?)`,
+      [
+        id,
+        String(name).trim(),
+        String(commodity).trim() || 'Umum',
+        String(designType),
+        String(description).trim(),
+        JSON.stringify(config),
+        JSON.stringify(parameters),
+        authorId,
+        authorName,
+        now,
+      ]
+    );
+
+    res.status(201).json({ id, ok: true });
+  });
+
+  app.post('/api/templates/researches/:id/use', async (req, res) => {
+    const result = await db.run(
+      'UPDATE research_templates SET usage_count = usage_count + 1 WHERE id = ?',
+      [req.params.id]
+    );
+    if (result.changes === 0) return res.status(404).json({ error: 'Template penelitian tidak ditemukan.' });
+    res.json({ ok: true });
+  });
+
+  // ──────────────────────────────────────────────────
+  // Team Collaboration Rooms (Join by Code + Sync)
+  // ──────────────────────────────────────────────────
+  function generateRoomCode() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let suffix = '';
+    for (let i = 0; i < 4; i++) {
+      suffix += chars[Math.floor(Math.random() * chars.length)];
+    }
+    return `AGRO-${suffix}`;
+  }
+
+  function mergeByIdAndUpdatedAt(existingList = [], incomingList = []) {
+    const map = new Map();
+    for (const item of existingList) {
+      if (item && item.id) map.set(item.id, item);
+    }
+    for (const item of incomingList) {
+      if (!item || !item.id) continue;
+      const prev = map.get(item.id);
+      if (!prev || String(item.updatedAt || '') >= String(prev.updatedAt || '')) {
+        map.set(item.id, item);
+      }
+    }
+    return Array.from(map.values());
+  }
+
+  app.post('/api/collab/rooms', async (req, res) => {
+    const { ownerName = 'Peneliti', project, parameters = [], entries = [], plantStatuses = [], existingCode } = req.body || {};
+    if (!project || !project.id) {
+      return res.status(400).json({ error: 'Data proyek wajib dikirim.' });
+    }
+
+    const now = new Date().toISOString();
+    const existingRow = existingCode
+      ? await db.get('SELECT * FROM collab_rooms WHERE code = ?', [String(existingCode).trim().toUpperCase()])
+      : await db.get('SELECT * FROM collab_rooms WHERE project_id = ?', [project.id]);
+
+    if (existingRow) {
+      const mergedEntries = mergeByIdAndUpdatedAt(JSON.parse(String(existingRow.entries_json)), entries);
+      const mergedStatuses = mergeByIdAndUpdatedAt(JSON.parse(String(existingRow.plant_statuses_json)), plantStatuses);
+      const members = JSON.parse(String(existingRow.members_json));
+      await db.run(
+        `UPDATE collab_rooms
+         SET project_json = ?, parameters_json = ?, entries_json = ?, plant_statuses_json = ?, updated_at = ?
+         WHERE code = ?`,
+        [
+          JSON.stringify(project),
+          JSON.stringify(parameters),
+          JSON.stringify(mergedEntries),
+          JSON.stringify(mergedStatuses),
+          now,
+          existingRow.code,
+        ]
+      );
+      return res.json({
+        code: existingRow.code,
+        members,
+        updatedAt: now,
+        entriesCount: mergedEntries.length,
+      });
+    }
+
+    let code = generateRoomCode();
+    while (await db.get('SELECT code FROM collab_rooms WHERE code = ?', [code])) {
+      code = generateRoomCode();
+    }
+
+    const members = [{ name: String(ownerName).trim() || 'Peneliti', role: 'owner', joinedAt: now }];
+    await db.run(
+      `INSERT INTO collab_rooms (code, project_id, owner_name, project_json, parameters_json, entries_json, plant_statuses_json, members_json, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        code,
+        project.id,
+        String(ownerName).trim() || 'Peneliti',
+        JSON.stringify(project),
+        JSON.stringify(parameters),
+        JSON.stringify(entries),
+        JSON.stringify(plantStatuses),
+        JSON.stringify(members),
+        now,
+      ]
+    );
+
+    return res.status(201).json({
+      code,
+      members,
+      updatedAt: now,
+      entriesCount: entries.length,
+    });
+  });
+
+  app.post('/api/collab/rooms/:code/join', async (req, res) => {
+    const code = String(req.params.code || '').trim().toUpperCase();
+    const memberName = String(req.body?.memberName || '').trim();
+    if (!memberName) {
+      return res.status(400).json({ error: 'Nama rekan wajib diisi.' });
+    }
+
+    const row = await db.get('SELECT * FROM collab_rooms WHERE code = ?', [code]);
+    if (!row) {
+      return res.status(404).json({ error: `Kode penelitian "${code}" tidak ditemukan.` });
+    }
+
+    const now = new Date().toISOString();
+    const project = JSON.parse(String(row.project_json));
+    const parameters = JSON.parse(String(row.parameters_json));
+    const entries = JSON.parse(String(row.entries_json));
+    const plantStatuses = JSON.parse(String(row.plant_statuses_json));
+    const members = JSON.parse(String(row.members_json));
+
+    if (!members.some((m) => m.name.toLowerCase() === memberName.toLowerCase())) {
+      members.push({ name: memberName, role: 'member', joinedAt: now });
+    }
+    if (!Array.isArray(project.surveyors)) project.surveyors = [];
+    if (!project.surveyors.some((s) => s.toLowerCase() === memberName.toLowerCase())) {
+      project.surveyors.push(memberName);
+    }
+
+    await db.run(
+      'UPDATE collab_rooms SET project_json = ?, members_json = ?, updated_at = ? WHERE code = ?',
+      [JSON.stringify(project), JSON.stringify(members), now, code]
+    );
+
+    return res.json({
+      code,
+      project,
+      parameters,
+      entries,
+      plantStatuses,
+      members,
+      updatedAt: now,
+    });
+  });
+
+  app.post('/api/collab/rooms/:code/sync', async (req, res) => {
+    const code = String(req.params.code || '').trim().toUpperCase();
+    const row = await db.get('SELECT * FROM collab_rooms WHERE code = ?', [code]);
+    if (!row) {
+      return res.status(404).json({ error: `Kode penelitian "${code}" tidak ditemukan.` });
+    }
+
+    const { project: incomingProject, parameters: incomingParams = [], entries: incomingEntries = [], plantStatuses: incomingStatuses = [] } = req.body || {};
+    const now = new Date().toISOString();
+
+    const storedProject = JSON.parse(String(row.project_json));
+    const mergedSurveyors = Array.from(
+      new Set([...(storedProject.surveyors || []), ...(incomingProject?.surveyors || [])])
+    );
+    const nextProject =
+      incomingProject && String(incomingProject.updatedAt || '') > String(storedProject.updatedAt || '')
+        ? { ...incomingProject, surveyors: mergedSurveyors }
+        : { ...storedProject, surveyors: mergedSurveyors };
+
+    const mergedParams = mergeByIdAndUpdatedAt(JSON.parse(String(row.parameters_json)), incomingParams);
+    const mergedEntries = mergeByIdAndUpdatedAt(JSON.parse(String(row.entries_json)), incomingEntries);
+    const mergedStatuses = mergeByIdAndUpdatedAt(JSON.parse(String(row.plant_statuses_json)), incomingStatuses);
+    const members = JSON.parse(String(row.members_json));
+
+    await db.run(
+      `UPDATE collab_rooms
+       SET project_json = ?, parameters_json = ?, entries_json = ?, plant_statuses_json = ?, updated_at = ?
+       WHERE code = ?`,
+      [
+        JSON.stringify(nextProject),
+        JSON.stringify(mergedParams),
+        JSON.stringify(mergedEntries),
+        JSON.stringify(mergedStatuses),
+        now,
+        code,
+      ]
+    );
+
+    return res.json({
+      code,
+      project: nextProject,
+      parameters: mergedParams,
+      entries: mergedEntries,
+      plantStatuses: mergedStatuses,
+      members,
+      updatedAt: now,
+    });
+  });
+
+  // ──────────────────────────────────────────────────
+  // User Count & Developer Telemetry Endpoints
+  // ──────────────────────────────────────────────────
+  app.get('/api/stats/summary', async (_req, res) => {
+    const users = Number((await db.get('SELECT COUNT(*) AS count FROM users'))?.count || 0);
+    const paramTemplates = Number((await db.get('SELECT COUNT(*) AS count FROM parameter_templates'))?.count || 0);
+    const communityParams = Number((await db.get('SELECT COUNT(*) AS count FROM parameter_templates WHERE is_official = 0'))?.count || 0);
+    const researchTemplates = Number((await db.get('SELECT COUNT(*) AS count FROM research_templates'))?.count || 0);
+    res.json({ users, paramTemplates, communityParams, researchTemplates });
+  });
+
+  app.get('/api/admin/stats', async (req, res) => {
+    const key = req.headers['x-admin-key'] || req.query.key;
+    const user = extractBearerUser(req);
+    if (key !== adminKey && user?.role !== 'admin') {
+      return res.status(403).json({ error: 'Admin key tidak valid.' });
+    }
+
+    const totalUsers = Number((await db.get('SELECT COUNT(*) AS c FROM users'))?.c || 0);
+    const totalLogins = Number((await db.get('SELECT COUNT(*) AS c FROM login_events'))?.c || 0);
+    const activeSince = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+    const activeUsers30d = Number((await db.get('SELECT COUNT(DISTINCT user_id) AS c FROM login_events WHERE created_at >= ?', [activeSince]))?.c || 0);
+    const loginsByPlatform = (await db.all('SELECT platform, COUNT(*) AS count FROM login_events GROUP BY platform ORDER BY count DESC'))
+      .map((r) => ({ platform: r.platform, count: Number(r.count) }));
+    const recentUsers = await db.all('SELECT id, name, email, institution, auth_provider, created_at, last_login_at FROM users ORDER BY created_at DESC LIMIT 30');
+    const topParameters = (await db.all('SELECT id, name, category, commodity, author_name, is_official, usage_count, created_at FROM parameter_templates ORDER BY usage_count DESC, created_at DESC LIMIT 30'))
+      .map((p) => ({ ...p, usage_count: Number(p.usage_count) }));
+
+    res.json({
+      totalUsers,
+      activeUsers30d,
+      totalLogins,
+      loginsByPlatform,
+      recentUsers,
+      topParameters,
+    });
+  });
+
+  app.get('/admin', (_req, res) => {
+    res.type('html').send(`<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>AgroNote Server Admin</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #F3F4EE; color: #23281F; margin: 0; padding: 24px; }
+    .wrap { max-width: 960px; margin: 0 auto; }
+    .card { background: #fff; border: 1px solid #DCDFD3; border-radius: 10px; padding: 16px 20px; margin-bottom: 16px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .stat { font-size: 28px; font-weight: 700; color: #3F7D4A; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid #DCDFD3; }
+    input, button { padding: 8px 12px; border-radius: 6px; border: 1px solid #B8BCAD; }
+    button { background: #3F7D4A; color: #fff; border: none; cursor: pointer; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>AgroNote Server — Statistik Pengguna & Bank Template</h1>
+    <div class="card">
+      <input id="key" type="password" placeholder="Masukkan ADMIN_KEY (dev: agronote-admin-dev)" style="width:280px" />
+      <button onclick="load()">Muat Statistik</button>
+    </div>
+    <div id="out"></div>
+  </div>
+  <script>
+    async function load() {
+      const key = document.getElementById('key').value;
+      const res = await fetch('/api/admin/stats', { headers: { 'x-admin-key': key } });
+      const data = await res.json();
+      if (!res.ok) { document.getElementById('out').innerHTML = '<div class="card">' + data.error + '</div>'; return; }
+      document.getElementById('out').innerHTML = \`
+        <div class="grid">
+          <div class="card"><div>Total Pengguna</div><div class="stat">\${data.totalUsers}</div></div>
+          <div class="card"><div>Aktif 30 Hari</div><div class="stat">\${data.activeUsers30d}</div></div>
+          <div class="card"><div>Total Login</div><div class="stat">\${data.totalLogins}</div></div>
+          <div class="card"><div>Platform</div><div>\${data.loginsByPlatform.map(p => p.platform + ': ' + p.count).join('<br>') || '-'}</div></div>
+        </div>
+        <div class="card">
+          <h3>Pengguna Terbaru</h3>
+          <table><tr><th>Nama</th><th>Email / ID</th><th>Instansi</th><th>Metode</th><th>Login Terakhir</th></tr>
+          \${data.recentUsers.map(u => '<tr><td>'+u.name+'</td><td>'+u.email+'</td><td>'+(u.institution||'-')+'</td><td>'+(u.auth_provider||'-')+'</td><td>'+String(u.last_login_at).slice(0,10)+'</td></tr>').join('')}
+          </table>
+        </div>
+        <div class="card">
+          <h3>Bank Parameter Terpopuler</h3>
+          <table><tr><th>Parameter</th><th>Kategori</th><th>Komoditas</th><th>Pembuat</th><th>Dipakai</th></tr>
+          \${data.topParameters.map(p => '<tr><td>'+p.name+'</td><td>'+p.category+'</td><td>'+p.commodity+'</td><td>'+p.author_name+'</td><td>'+p.usage_count+'x</td></tr>').join('')}
+          </table>
+        </div>\`;
+    }
+  </script>
+</body>
+</html>`);
+  });
+
+  app.locals.db = db;
+  return app;
+}

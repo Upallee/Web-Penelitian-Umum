@@ -1,0 +1,260 @@
+import { Capacitor } from '@capacitor/core';
+import { BUILTIN_PARAMETER_TEMPLATES, BUILTIN_RESEARCH_TEMPLATES } from '../data/builtinTemplates';
+import type {
+  ObservationEntry,
+  ParameterDefinition,
+  ParameterSchema,
+  ParameterTemplateItem,
+  PlantStatusRecord,
+  ResearchProject,
+  ResearchTemplateItem,
+  UserSession,
+} from '../types/research';
+
+export function detectPlatform(): 'android' | 'ios_pwa' | 'web' {
+  if (Capacitor.isNativePlatform()) {
+    return Capacitor.getPlatform() === 'android' ? 'android' : 'web';
+  }
+  const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+  if (/iPhone|iPad|iPod/i.test(ua)) return 'ios_pwa';
+  return 'web';
+}
+
+function normalizeBaseUrl(url: string): string {
+  return (url || '').trim().replace(/\/+$/, '');
+}
+
+async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 8000);
+  try {
+    const res = await fetch(url, { ...init, signal: controller.signal });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error((data as { error?: string }).error || `HTTP ${res.status}`);
+    }
+    return data as T;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+export async function registerAccount(
+  serverUrl: string,
+  payload: { name: string; email: string; password: string; institution?: string }
+): Promise<UserSession> {
+  const base = normalizeBaseUrl(serverUrl);
+  return fetchJson<UserSession>(`${base}/api/auth/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      ...payload,
+      platform: detectPlatform(),
+      appVersion: '1.0.0',
+    }),
+  });
+}
+
+export async function loginAccount(
+  serverUrl: string,
+  payload: { email: string; password: string }
+): Promise<UserSession> {
+  const base = normalizeBaseUrl(serverUrl);
+  return fetchJson<UserSession>(`${base}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      ...payload,
+      platform: detectPlatform(),
+      appVersion: '1.0.0',
+    }),
+  });
+}
+
+export async function identifyUserTelemetry(
+  serverUrl: string,
+  payload: {
+    deviceUserId: string;
+    name: string;
+    email?: string;
+    institution?: string;
+    authProvider: 'local' | 'google';
+  }
+): Promise<void> {
+  const base = normalizeBaseUrl(serverUrl);
+  if (!base) return;
+  try {
+    await fetchJson(`${base}/api/auth/identify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ...payload,
+        platform: detectPlatform(),
+        appVersion: '1.0.0',
+      }),
+    });
+  } catch {
+    // Silent background telemetry; never block offline users
+  }
+}
+
+export async function fetchParameterTemplates(
+  serverUrl: string,
+  query = '',
+  category = 'all'
+): Promise<{ items: ParameterTemplateItem[]; fromServer: boolean }> {
+  const base = normalizeBaseUrl(serverUrl);
+  if (base) {
+    try {
+      const qs = new URLSearchParams();
+      if (query.trim()) qs.set('q', query.trim());
+      if (category && category !== 'all') qs.set('category', category);
+      const data = await fetchJson<{ items: ParameterTemplateItem[] }>(
+        `${base}/api/templates/parameters?${qs.toString()}`
+      );
+      if (Array.isArray(data.items) && data.items.length > 0) {
+        return { items: data.items, fromServer: true };
+      }
+    } catch {
+      // Fallback to built-in catalog when offline or server unreachable
+    }
+  }
+
+  const q = query.trim().toLowerCase();
+  const filtered = BUILTIN_PARAMETER_TEMPLATES.filter((item) => {
+    const matchCat = category === 'all' || item.category === category;
+    const matchQ =
+      !q ||
+      item.name.toLowerCase().includes(q) ||
+      item.description.toLowerCase().includes(q) ||
+      item.commodity.toLowerCase().includes(q);
+    return matchCat && matchQ;
+  });
+  return { items: filtered, fromServer: false };
+}
+
+export async function publishParameterTemplate(
+  serverUrl: string,
+  token: string | null,
+  payload: {
+    name: string;
+    category: string;
+    commodity: string;
+    description: string;
+    authorName: string;
+    schema: ParameterSchema;
+  }
+): Promise<{ ok: boolean; id?: string; error?: string }> {
+  const base = normalizeBaseUrl(serverUrl);
+  if (!base) return { ok: false, error: 'URL server belum diatur' };
+  try {
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const data = await fetchJson<{ id: string }>(`${base}/api/templates/parameters`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(payload),
+    });
+    return { ok: true, id: data.id };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : 'Gagal terhubung ke server' };
+  }
+}
+
+export async function markParameterTemplateUsed(serverUrl: string, templateId: string): Promise<void> {
+  const base = normalizeBaseUrl(serverUrl);
+  if (!base || !templateId) return;
+  try {
+    await fetchJson(`${base}/api/templates/parameters/${encodeURIComponent(templateId)}/use`, {
+      method: 'POST',
+    });
+  } catch {
+    // Non-blocking telemetry
+  }
+}
+
+export async function fetchResearchTemplates(
+  serverUrl: string
+): Promise<{ items: ResearchTemplateItem[]; fromServer: boolean }> {
+  const base = normalizeBaseUrl(serverUrl);
+  if (base) {
+    try {
+      const data = await fetchJson<{ items: ResearchTemplateItem[] }>(`${base}/api/templates/researches`);
+      if (Array.isArray(data.items) && data.items.length > 0) {
+        return { items: data.items, fromServer: true };
+      }
+    } catch {
+      // Fallback to built-in
+    }
+  }
+  return { items: BUILTIN_RESEARCH_TEMPLATES, fromServer: false };
+}
+
+export interface CollabRoomSnapshot {
+  code: string;
+  project: ResearchProject;
+  parameters: ParameterDefinition[];
+  entries: ObservationEntry[];
+  plantStatuses: PlantStatusRecord[];
+  members: { name: string; role: string; joinedAt: string }[];
+  updatedAt: string;
+}
+
+export async function publishCollabRoom(
+  serverUrl: string,
+  payload: {
+    ownerName: string;
+    project: ResearchProject;
+    parameters: ParameterDefinition[];
+    entries: ObservationEntry[];
+    plantStatuses: PlantStatusRecord[];
+    existingCode?: string;
+  }
+): Promise<{ code: string; members: { name: string; role: string; joinedAt: string }[]; updatedAt: string }> {
+  const base = normalizeBaseUrl(serverUrl);
+  if (!base) throw new Error('URL server belum diatur.');
+  return fetchJson(`${base}/api/collab/rooms`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function joinCollabRoom(
+  serverUrl: string,
+  code: string,
+  memberName: string
+): Promise<CollabRoomSnapshot> {
+  const base = normalizeBaseUrl(serverUrl);
+  if (!base) throw new Error('URL server belum diatur.');
+  return fetchJson<CollabRoomSnapshot>(
+    `${base}/api/collab/rooms/${encodeURIComponent(code.trim().toUpperCase())}/join`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ memberName: memberName.trim() }),
+    }
+  );
+}
+
+export async function syncCollabRoom(
+  serverUrl: string,
+  code: string,
+  payload: {
+    project: ResearchProject;
+    parameters: ParameterDefinition[];
+    entries: ObservationEntry[];
+    plantStatuses: PlantStatusRecord[];
+  }
+): Promise<CollabRoomSnapshot> {
+  const base = normalizeBaseUrl(serverUrl);
+  if (!base) throw new Error('URL server belum diatur.');
+  return fetchJson<CollabRoomSnapshot>(
+    `${base}/api/collab/rooms/${encodeURIComponent(code.trim().toUpperCase())}/sync`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }
+  );
+}

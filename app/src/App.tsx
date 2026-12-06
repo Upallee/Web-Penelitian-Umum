@@ -1,0 +1,702 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { registerSW } from 'virtual:pwa-register';
+import {
+  ClipboardList,
+  Clock,
+  FileSpreadsheet,
+  Home,
+  Settings,
+} from 'lucide-react';
+import { db, DEFAULT_SETTINGS, getAppSettings, updateAppSettings } from './db/dexieDb';
+import type {
+  AppSettings,
+  ObservationEntry,
+  ParameterDefinition,
+  ParameterSchema,
+  PlantStatusRecord,
+  ResearchProject,
+} from './types/research';
+import { identifyUserTelemetry, joinCollabRoom, publishParameterTemplate, type CollabRoomSnapshot } from './services/serverApi';
+import { SYSTEM_CONFIG } from './services/appConfig';
+import { signInWithGoogleAndCollectSave } from './services/googleDriveBackup';
+import {
+  APP_VERSION,
+  applyWebUpdateAndResetCache,
+  checkForRemoteUpdate,
+  type UpdateAvailableInfo,
+} from './services/appUpdater';
+import { ToastProvider, useToast } from './components/Toast';
+import { OpeningScreen } from './components/OpeningScreen';
+import { UpdatePromptModal } from './components/UpdatePromptModal';
+import { TeamCollabModal } from './components/TeamCollabModal';
+import { ProjectWizardModal } from './components/ProjectWizardModal';
+import { ParameterBankModal } from './components/ParameterBankModal';
+import { ParameterBuilderModal } from './components/ParameterBuilderModal';
+import { FieldObservationView } from './components/FieldObservationView';
+import { PlantStatusModal } from './components/PlantStatusModal';
+import { BerandaPage } from './pages/BerandaPage';
+import { InputPage } from './pages/InputPage';
+import { RekapPage } from './pages/RekapPage';
+import { RiwayatPage } from './pages/RiwayatPage';
+import { AkunBackupPage } from './pages/AkunBackupPage';
+
+type TabKey = 'beranda' | 'input' | 'rekap' | 'riwayat' | 'akun';
+
+function AppContent() {
+  const { showToast } = useToast();
+  const [tab, setTab] = useState<TabKey>('beranda');
+  const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
+  const [splashVisible, setSplashVisible] = useState(true);
+  const [projects, setProjects] = useState<ResearchProject[]>([]);
+  const [parameters, setParameters] = useState<ParameterDefinition[]>([]);
+  const [entries, setEntries] = useState<ObservationEntry[]>([]);
+  const [plantStatuses, setPlantStatuses] = useState<PlantStatusRecord[]>([]);
+
+  // Active modals & field form view
+  const [projectWizardOpen, setProjectWizardOpen] = useState(false);
+  const [editingProject, setEditingProject] = useState<ResearchProject | null>(null);
+  const [bankModalOpen, setBankModalOpen] = useState(false);
+  const [builderOpen, setBuilderOpen] = useState(false);
+  const [editingParam, setEditingParam] = useState<ParameterDefinition | null>(null);
+  const [clonedSchema, setClonedSchema] = useState<ParameterSchema | null>(null);
+  const [clonedTemplateId, setClonedTemplateId] = useState<string | undefined>(undefined);
+  const [teamCollabOpen, setTeamCollabOpen] = useState(false);
+
+  const [updateInfo, setUpdateInfo] = useState<UpdateAvailableInfo | null>(null);
+  const [updatingApp, setUpdatingApp] = useState(false);
+  const swUpdateRef = useRef<((reloadPage?: boolean) => Promise<void>) | undefined>(undefined);
+
+  const [activeParamId, setActiveParamId] = useState<string | null>(null);
+  const [initialFormTarget, setInitialFormTarget] = useState<{
+    replication?: string;
+    treatmentCode?: string;
+    sampleIndex?: number | null;
+    scheduleSlot?: string;
+  } | undefined>(undefined);
+
+  const [plantStatusOpen, setPlantStatusOpen] = useState(false);
+  const [plantStatusInitial, setPlantStatusInitial] = useState<
+    { replication: string; treatmentCode: string; sampleIndex: number } | undefined
+  >(undefined);
+
+  const activeProject = projects.find((p) => p.id === settings.activeProjectId) || projects[0] || null;
+  const activeParam = parameters.find((p) => p.id === activeParamId) || null;
+
+  const loadAll = useCallback(async () => {
+    const [cfg, allProjects] = await Promise.all([
+      getAppSettings(),
+      db.projects.orderBy('updatedAt').reverse().toArray(),
+    ]);
+    setSettings(cfg);
+    setSettingsLoaded(true);
+    setProjects(allProjects);
+
+    const targetProjectId =
+      cfg.activeProjectId && allProjects.some((p) => p.id === cfg.activeProjectId)
+        ? cfg.activeProjectId
+        : allProjects[0]?.id || null;
+
+    if (targetProjectId !== cfg.activeProjectId) {
+      const updated = await updateAppSettings({ activeProjectId: targetProjectId });
+      setSettings(updated);
+    }
+
+    if (targetProjectId) {
+      const [params, obs, statuses] = await Promise.all([
+        db.parameters.where('projectId').equals(targetProjectId).sortBy('order'),
+        db.entries.where('projectId').equals(targetProjectId).toArray(),
+        db.plantStatuses.where('projectId').equals(targetProjectId).toArray(),
+      ]);
+      setParameters(params);
+      setEntries(obs);
+      setPlantStatuses(statuses);
+    } else {
+      setParameters([]);
+      setEntries([]);
+      setPlantStatuses([]);
+    }
+    return cfg;
+  }, []);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setSplashVisible(false), 850);
+    void loadAll().then((cfg) => {
+      void checkForRemoteUpdate(cfg.githubRepo).then((found) => {
+        if (found) setUpdateInfo(found);
+      });
+    });
+
+    if (!Capacitor.isNativePlatform()) {
+      const updateSW = registerSW({
+        onNeedRefresh() {
+          setUpdateInfo({
+            source: 'pwa_sw',
+            latestVersion: APP_VERSION,
+            notes: 'Versi baru aplikasi web sudah tersedia. Reset cache untuk memperbarui tampilan & fitur.',
+          });
+        },
+      });
+      swUpdateRef.current = updateSW;
+    }
+
+    return () => clearTimeout(timer);
+  }, [loadAll]);
+
+  const handleUpdateSettings = async (patch: Partial<AppSettings>) => {
+    const next = await updateAppSettings(patch);
+    setSettings(next);
+  };
+
+  const applyCollabSnapshot = async (snapshot: CollabRoomSnapshot, memberName?: string) => {
+    const projWithCode: ResearchProject = {
+      ...snapshot.project,
+      collabCode: snapshot.code,
+    };
+    await db.transaction('rw', db.projects, db.parameters, db.entries, db.plantStatuses, async () => {
+      await db.projects.put(projWithCode);
+      if (snapshot.parameters?.length) await db.parameters.bulkPut(snapshot.parameters);
+      if (snapshot.entries?.length) await db.entries.bulkPut(snapshot.entries);
+      if (snapshot.plantStatuses?.length) await db.plantStatuses.bulkPut(snapshot.plantStatuses);
+    });
+    await updateAppSettings({
+      activeProjectId: projWithCode.id,
+      activeSurveyor: memberName || settings.activeSurveyor || projWithCode.surveyors[0] || 'Peneliti',
+      hasSeenOpening: true,
+    });
+    await loadAll();
+  };
+
+  const handleSaveProject = async (
+    project: ResearchProject,
+    initialParameters?: ParameterDefinition[]
+  ) => {
+    await db.projects.put(project);
+    if (initialParameters?.length) {
+      await db.parameters.bulkPut(initialParameters);
+    }
+    await updateAppSettings({
+      activeProjectId: project.id,
+      activeSurveyor: settings.activeSurveyor || project.surveyors[0] || 'Peneliti',
+    });
+    await loadAll();
+    showToast(`Proyek "${project.name}" tersimpan.`, 'success');
+  };
+
+  const handleDeleteProject = async (projectId: string) => {
+    await db.transaction('rw', db.projects, db.parameters, db.entries, db.plantStatuses, async () => {
+      await db.projects.delete(projectId);
+      await db.parameters.where('projectId').equals(projectId).delete();
+      await db.entries.where('projectId').equals(projectId).delete();
+      await db.plantStatuses.where('projectId').equals(projectId).delete();
+    });
+    await loadAll();
+    showToast('Proyek dihapus.', 'info');
+  };
+
+  const handleAddParameterFromSchema = async (
+    schema: ParameterSchema,
+    templateId?: string,
+    shareToServer = false,
+    meta?: { commodity: string; description: string }
+  ) => {
+    if (!activeProject) return;
+    const now = new Date().toISOString();
+
+    if (editingParam) {
+      const updated: ParameterDefinition = {
+        ...editingParam,
+        ...schema,
+        id: editingParam.id,
+        projectId: activeProject.id,
+      };
+      await db.parameters.put(updated);
+      setEditingParam(null);
+      showToast(`Parameter "${updated.name}" diperbarui.`, 'success');
+    } else {
+      const created: ParameterDefinition = {
+        ...schema,
+        id: `param-${crypto.randomUUID().slice(0, 10)}`,
+        projectId: activeProject.id,
+        templateId,
+        order: parameters.length,
+        createdAt: now,
+      };
+      await db.parameters.put(created);
+      showToast(`Parameter "${created.name}" ditambahkan.`, 'success');
+    }
+
+    if (shareToServer) {
+      const res = await publishParameterTemplate(
+        settings.serverUrl,
+        settings.session?.token || null,
+        {
+          name: schema.name,
+          category: schema.category,
+          commodity: meta?.commodity || activeProject.commodity || 'Umum',
+          description: meta?.description || '',
+          authorName:
+            settings.session?.user.name ||
+            settings.localProfile?.name ||
+            settings.activeSurveyor ||
+            'Peneliti',
+          schema,
+        }
+      );
+      if (res.ok) {
+        showToast('Parameter ikut tersimpan ke Bank Template Server!', 'info');
+      }
+    }
+
+    await loadAll();
+  };
+
+  const handleDeleteParameter = async (paramId: string) => {
+    await db.parameters.delete(paramId);
+    await db.entries.where('parameterId').equals(paramId).delete();
+    await loadAll();
+    showToast('Parameter dihapus dari proyek.', 'info');
+  };
+
+  const handleSaveEntry = async (entry: ObservationEntry) => {
+    await db.entries.put(entry);
+    await loadAll();
+    showToast('Data pengamatan tersimpan!', 'success');
+  };
+
+  const handleDeleteEntry = async (entryId: string) => {
+    await db.entries.delete(entryId);
+    await loadAll();
+    showToast('Entri dihapus.', 'info');
+  };
+
+  const handleSavePlantStatus = async (record: PlantStatusRecord) => {
+    await db.plantStatuses.put(record);
+    await loadAll();
+    showToast('Status tanaman diperbarui.', 'success');
+  };
+
+  const handleUpdateNow = async () => {
+    if (!updateInfo) return;
+    setUpdatingApp(true);
+    try {
+      if (updateInfo.source === 'github_apk' && updateInfo.downloadUrl) {
+        window.open(updateInfo.downloadUrl, '_blank', 'noopener,noreferrer');
+        setUpdateInfo(null);
+      } else {
+        await applyWebUpdateAndResetCache(swUpdateRef.current);
+      }
+    } finally {
+      setUpdatingApp(false);
+    }
+  };
+
+  if (splashVisible || !settingsLoaded) {
+    return (
+      <OpeningScreen
+        showSplashOnly
+        githubRepo={settings.githubRepo || SYSTEM_CONFIG.githubRepo}
+        defaultGoogleClientId={settings.googleClientId || SYSTEM_CONFIG.googleClientId}
+        onCreateLocalAccount={async () => {}}
+        onGoogleLogin={async () => {}}
+        onJoinResearch={async () => {}}
+        onSkip={async () => {}}
+      />
+    );
+  }
+
+  if (!settings.hasSeenOpening) {
+    return (
+      <>
+        <OpeningScreen
+          showSplashOnly={false}
+          githubRepo={settings.githubRepo || SYSTEM_CONFIG.githubRepo}
+          defaultGoogleClientId={settings.googleClientId || SYSTEM_CONFIG.googleClientId}
+          onCreateLocalAccount={async (name, institution) => {
+            await handleUpdateSettings({
+              localProfile: {
+                name,
+                institution,
+                authProvider: 'local',
+                createdAt: new Date().toISOString(),
+              },
+              activeSurveyor: name,
+              hasSeenOpening: true,
+            });
+            void identifyUserTelemetry(settings.serverUrl || SYSTEM_CONFIG.serverUrl, {
+              deviceUserId: `local-${name.toLowerCase().replace(/[^a-z0-9]/g, '')}`,
+              name,
+              institution,
+              authProvider: 'local',
+            });
+            showToast(`Selamat datang, ${name}!`, 'success');
+          }}
+          onGoogleLogin={async (clientId) => {
+            const res = await signInWithGoogleAndCollectSave(clientId);
+            await handleUpdateSettings({
+              localProfile: {
+                name: res.profile.name,
+                email: res.profile.email,
+                authProvider: 'google',
+                createdAt: new Date().toISOString(),
+              },
+              activeSurveyor: res.profile.name,
+              driveAutoBackup: true,
+              hasSeenOpening: true,
+            });
+            void identifyUserTelemetry(settings.serverUrl || SYSTEM_CONFIG.serverUrl, {
+              deviceUserId: res.profile.email || res.profile.name,
+              name: res.profile.name,
+              email: res.profile.email,
+              authProvider: 'google',
+            });
+            await loadAll();
+            if (res.restored.found) {
+              showToast(`Login Google berhasil! ${res.restored.projects} proyek & ${res.restored.entries} entri dipulihkan.`, 'success');
+            } else {
+              showToast(`Login sebagai ${res.profile.name} berhasil!`, 'success');
+            }
+          }}
+          onJoinResearch={async (code, memberName) => {
+            const snapshot = await joinCollabRoom(settings.serverUrl || SYSTEM_CONFIG.serverUrl, code, memberName);
+            await handleUpdateSettings({
+              localProfile: {
+                name: memberName,
+                authProvider: 'local',
+                createdAt: new Date().toISOString(),
+              },
+            });
+            void identifyUserTelemetry(settings.serverUrl || SYSTEM_CONFIG.serverUrl, {
+              deviceUserId: `local-${memberName.toLowerCase().replace(/[^a-z0-9]/g, '')}`,
+              name: memberName,
+              authProvider: 'local',
+            });
+            await applyCollabSnapshot(snapshot, memberName);
+            showToast(`Berhasil gabung ke "${snapshot.project.name}"!`, 'success');
+          }}
+          onSkip={async () => {
+            await handleUpdateSettings({ hasSeenOpening: true });
+          }}
+        />
+        <UpdatePromptModal
+          updateInfo={updateInfo}
+          updating={updatingApp}
+          onUpdateNow={handleUpdateNow}
+          onLater={() => setUpdateInfo(null)}
+        />
+      </>
+    );
+  }
+
+  const tabTitles: Record<TabKey, string> = {
+    beranda: 'Beranda',
+    input: 'Parameter & Input',
+    rekap: 'Rekap Data',
+    riwayat: 'Riwayat',
+    akun: 'Akun & Backup',
+  };
+
+  const activeUserDisplay =
+    settings.session?.user.name ||
+    settings.localProfile?.name ||
+    settings.activeSurveyor ||
+    'Lokal';
+
+  return (
+    <div className="app-shell">
+      <header className="top-bar">
+        <div className="top-bar__brand">
+          <span className="top-bar__eyebrow">AgroNote</span>
+          <h1 className="top-bar__title">
+            {activeParam ? activeParam.name : tabTitles[tab]}
+          </h1>
+        </div>
+        <div className="top-bar__actions">
+          <span className="badge badge--leaf">{activeUserDisplay.split(' ')[0]}</span>
+        </div>
+      </header>
+
+      <main>
+        {activeParam && activeProject ? (
+          <FieldObservationView
+            project={activeProject}
+            parameter={activeParam}
+            entries={entries}
+            plantStatuses={plantStatuses}
+            labelMode={settings.labelMode}
+            surveyor={settings.activeSurveyor || activeUserDisplay || 'Peneliti'}
+            initialTarget={initialFormTarget}
+            onBack={() => {
+              setActiveParamId(null);
+              setInitialFormTarget(undefined);
+            }}
+            onSaveEntry={handleSaveEntry}
+            onOpenPlantStatus={(target) => {
+              setPlantStatusInitial(target);
+              setPlantStatusOpen(true);
+            }}
+          />
+        ) : tab === 'beranda' ? (
+          <BerandaPage
+            projects={projects}
+            activeProject={activeProject}
+            parameters={parameters}
+            entries={entries}
+            labelMode={settings.labelMode}
+            activeSurveyor={settings.activeSurveyor || activeProject?.surveyors[0] || ''}
+            onSelectProject={(id) => {
+              void handleUpdateSettings({ activeProjectId: id }).then(loadAll);
+            }}
+            onOpenNewProject={() => {
+              setEditingProject(null);
+              setProjectWizardOpen(true);
+            }}
+            onOpenTeamCollab={() => setTeamCollabOpen(true)}
+            onSelectLabelMode={(mode) => void handleUpdateSettings({ labelMode: mode })}
+            onChangeSurveyor={(name) => void handleUpdateSettings({ activeSurveyor: name })}
+            onUpdatePlantingDate={async (date) => {
+              if (!activeProject) return;
+              await db.projects.put({ ...activeProject, plantingDate: date, updatedAt: new Date().toISOString() });
+              await loadAll();
+              showToast('Tanggal tanam diperbarui.', 'success');
+            }}
+            onNavigateInput={() => setTab('input')}
+            onQuickPlotInput={(paramId, rep, treatmentCode) => {
+              setInitialFormTarget({ replication: rep, treatmentCode, sampleIndex: 1 });
+              setActiveParamId(paramId);
+              setTab('input');
+            }}
+          />
+        ) : tab === 'input' ? (
+          <InputPage
+            project={activeProject}
+            parameters={parameters}
+            entries={entries}
+            plantStatuses={plantStatuses}
+            onSelectParameter={(id) => {
+              setInitialFormTarget(undefined);
+              setActiveParamId(id);
+            }}
+            onOpenBank={() => setBankModalOpen(true)}
+            onCreateScratch={() => {
+              setEditingParam(null);
+              setClonedSchema(null);
+              setClonedTemplateId(undefined);
+              setBuilderOpen(true);
+            }}
+            onEditParameter={(p) => {
+              setEditingParam(p);
+              setClonedSchema(p);
+              setClonedTemplateId(p.templateId);
+              setBuilderOpen(true);
+            }}
+            onDeleteParameter={handleDeleteParameter}
+            onOpenPlantStatus={() => {
+              setPlantStatusInitial(undefined);
+              setPlantStatusOpen(true);
+            }}
+          />
+        ) : tab === 'rekap' ? (
+          <RekapPage
+            project={activeProject}
+            parameters={parameters}
+            entries={entries}
+            labelMode={settings.labelMode}
+          />
+        ) : tab === 'riwayat' ? (
+          <RiwayatPage
+            project={activeProject}
+            parameters={parameters}
+            entries={entries}
+            labelMode={settings.labelMode}
+            onEditEntry={(entry) => {
+              setInitialFormTarget({
+                replication: entry.replication,
+                treatmentCode: entry.treatmentCode,
+                sampleIndex: entry.sampleIndex,
+                scheduleSlot: entry.scheduleSlot,
+              });
+              setActiveParamId(entry.parameterId);
+              setTab('input');
+            }}
+            onDeleteEntry={handleDeleteEntry}
+          />
+        ) : (
+          <AkunBackupPage
+            settings={settings}
+            projects={projects}
+            onUpdateSettings={handleUpdateSettings}
+            onEditProject={(proj) => {
+              setEditingProject(proj);
+              setProjectWizardOpen(true);
+            }}
+            onDeleteProject={handleDeleteProject}
+            onRestoreDone={async () => {
+              await loadAll();
+            }}
+            onOpenTeamCollab={() => setTeamCollabOpen(true)}
+            onOpenOpening={() => void handleUpdateSettings({ hasSeenOpening: false })}
+            onNotifyUpdateAvailable={(info) => setUpdateInfo(info)}
+          />
+        )}
+      </main>
+
+      <nav className="bottom-nav" aria-label="Navigasi utama">
+        <button
+          type="button"
+          className={`bottom-nav__btn ${tab === 'beranda' && !activeParam ? 'bottom-nav__btn--active' : ''}`}
+          onClick={() => {
+            setActiveParamId(null);
+            setTab('beranda');
+          }}
+        >
+          <Home size={20} />
+          <span>Beranda</span>
+        </button>
+        <button
+          type="button"
+          className={`bottom-nav__btn ${tab === 'input' || activeParam ? 'bottom-nav__btn--active' : ''}`}
+          onClick={() => {
+            setActiveParamId(null);
+            setTab('input');
+          }}
+        >
+          <ClipboardList size={20} />
+          <span>Input</span>
+        </button>
+        <button
+          type="button"
+          className={`bottom-nav__btn ${tab === 'rekap' && !activeParam ? 'bottom-nav__btn--active' : ''}`}
+          onClick={() => {
+            setActiveParamId(null);
+            setTab('rekap');
+          }}
+        >
+          <FileSpreadsheet size={20} />
+          <span>Rekap</span>
+        </button>
+        <button
+          type="button"
+          className={`bottom-nav__btn ${tab === 'riwayat' && !activeParam ? 'bottom-nav__btn--active' : ''}`}
+          onClick={() => {
+            setActiveParamId(null);
+            setTab('riwayat');
+          }}
+        >
+          <Clock size={20} />
+          <span>Riwayat</span>
+        </button>
+        <button
+          type="button"
+          className={`bottom-nav__btn ${tab === 'akun' && !activeParam ? 'bottom-nav__btn--active' : ''}`}
+          onClick={() => {
+            setActiveParamId(null);
+            setTab('akun');
+          }}
+        >
+          <Settings size={20} />
+          <span>Akun</span>
+        </button>
+      </nav>
+
+      <ProjectWizardModal
+        open={projectWizardOpen}
+        serverUrl={settings.serverUrl}
+        initialProject={editingProject}
+        onClose={() => {
+          setProjectWizardOpen(false);
+          setEditingProject(null);
+        }}
+        onSave={handleSaveProject}
+      />
+
+      <ParameterBankModal
+        open={bankModalOpen}
+        serverUrl={settings.serverUrl}
+        onClose={() => setBankModalOpen(false)}
+        onQuickAdd={async (schema, tplId) => {
+          setBankModalOpen(false);
+          await handleAddParameterFromSchema(schema, tplId, false);
+        }}
+        onCustomize={(schema, tplId) => {
+          setBankModalOpen(false);
+          setEditingParam(null);
+          setClonedSchema(schema);
+          setClonedTemplateId(tplId);
+          setBuilderOpen(true);
+        }}
+        onCreateScratch={() => {
+          setBankModalOpen(false);
+          setEditingParam(null);
+          setClonedSchema(null);
+          setClonedTemplateId(undefined);
+          setBuilderOpen(true);
+        }}
+      />
+
+      <ParameterBuilderModal
+        open={builderOpen}
+        initialSchema={clonedSchema}
+        defaultCommodity={activeProject?.commodity || 'Umum'}
+        onClose={() => {
+          setBuilderOpen(false);
+          setEditingParam(null);
+          setClonedSchema(null);
+        }}
+        onSave={async (schema, shareToServer, meta) => {
+          await handleAddParameterFromSchema(schema, clonedTemplateId, shareToServer, meta);
+        }}
+      />
+
+      <TeamCollabModal
+        open={teamCollabOpen}
+        serverUrl={settings.serverUrl}
+        activeProject={activeProject}
+        parameters={parameters}
+        entries={entries}
+        plantStatuses={plantStatuses}
+        defaultMemberName={settings.activeSurveyor || activeUserDisplay || ''}
+        onClose={() => setTeamCollabOpen(false)}
+        onApplySnapshot={applyCollabSnapshot}
+        onUpdateProjectCode={async (code) => {
+          if (!activeProject) return;
+          await db.projects.put({
+            ...activeProject,
+            collabCode: code,
+            updatedAt: new Date().toISOString(),
+          });
+          await loadAll();
+        }}
+      />
+
+      {activeProject && (
+        <PlantStatusModal
+          open={plantStatusOpen}
+          project={activeProject}
+          labelMode={settings.labelMode}
+          statuses={plantStatuses}
+          initialPlot={plantStatusInitial}
+          onClose={() => setPlantStatusOpen(false)}
+          onSaveStatus={handleSavePlantStatus}
+        />
+      )}
+
+      <UpdatePromptModal
+        updateInfo={updateInfo}
+        updating={updatingApp}
+        onUpdateNow={handleUpdateNow}
+        onLater={() => setUpdateInfo(null)}
+      />
+    </div>
+  );
+}
+
+export function App() {
+  return (
+    <ToastProvider>
+      <AppContent />
+    </ToastProvider>
+  );
+}
+export default App;
