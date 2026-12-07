@@ -12,7 +12,6 @@ interface Props {
   onCreateLocalAccount: (name: string, institution: string) => Promise<void>;
   onGoogleLogin: (clientId: string) => Promise<void>;
   onJoinResearch: (code: string, memberName: string) => Promise<void>;
-  onSkip: () => Promise<void>;
 }
 
 export function OpeningScreen({
@@ -22,7 +21,6 @@ export function OpeningScreen({
   onCreateLocalAccount,
   onGoogleLogin,
   onJoinResearch,
-  onSkip,
 }: Props) {
   const [mode, setMode] = useState<'local' | 'google' | 'join'>('local');
   const [localName, setLocalName] = useState('');
@@ -271,9 +269,6 @@ export function OpeningScreen({
           ) : (
             <span className="field-hint mono">v{APP_VERSION}</span>
           )}
-          <button type="button" className="btn btn--ghost btn--sm" onClick={onSkip}>
-            Lewati dulu →
-          </button>
         </div>
       </div>
     </div>

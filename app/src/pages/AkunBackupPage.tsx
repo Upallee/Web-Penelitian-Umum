@@ -19,7 +19,7 @@ import {
 import type { AppSettings, ResearchProject } from '../types/research';
 import { identifyUserTelemetry } from '../services/serverApi';
 import { SYSTEM_CONFIG } from '../services/appConfig';
-import type { AutoSyncSnapshot } from '../services/autoSyncService';
+import { autoSyncService, type AutoSyncSnapshot } from '../services/autoSyncService';
 import {
   clearCachedGoogleToken,
   downloadBackupFromGoogleDrive,
@@ -114,6 +114,7 @@ export function AkunBackupPage({
     setBusy(true);
     try {
       const res = await signInWithGoogleAndCollectSave(effectiveClientId, effectiveServerUrl);
+      autoSyncService.clearDriveReauth();
       await onUpdateSettings({
         localProfile: {
           name: res.profile.name,
@@ -154,8 +155,9 @@ export function AkunBackupPage({
     await onUpdateSettings({
       localProfile: null,
       driveAutoBackup: false,
+      hasSeenOpening: false,
     });
-    showToast('Anda sudah keluar dari profil aktif.', 'info');
+    showToast('Silakan masuk kembali dengan akun lokal atau Google.', 'info');
   };
 
   const handleDriveBackup = async () => {
@@ -170,6 +172,7 @@ export function AkunBackupPage({
         serverUrl: effectiveServerUrl,
       });
       const res = await uploadBackupToGoogleDrive(token);
+      autoSyncService.clearDriveReauth();
       await onUpdateSettings({ lastDriveBackupAt: res.timestamp });
       showToast('Backup berhasil diunggah ke Google Drive Anda!', 'success');
     } catch (err) {
@@ -431,7 +434,9 @@ export function AkunBackupPage({
           </label>
           {syncSnapshot.needsDriveReauth && settings.driveAutoBackup && (
             <div className="warning-banner" style={{ marginBottom: 10 }}>
-              Sesi Google Drive sudah kedaluwarsa. Ketuk <strong>Backup ke Drive</strong> untuk memperbarui izin otomatis.
+              <div>
+                Sesi Google Drive sudah kedaluwarsa. Ketuk <strong>Backup ke Drive</strong> untuk memperbarui izin otomatis.
+              </div>
             </div>
           )}
           {settings.lastDriveBackupAt && (

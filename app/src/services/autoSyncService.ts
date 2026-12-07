@@ -80,6 +80,15 @@ class AutoSyncManager {
     };
   }
 
+  clearDriveReauth(): void {
+    this.needsDriveReauth = false;
+    const q = readQueue();
+    if (q.driveBackupPending) {
+      writeQueue({ ...q, driveBackupPending: false, lastSyncedAt: new Date().toISOString() });
+    }
+    this.emit();
+  }
+
   private emit(): void {
     const snap = this.getSnapshot();
     this.listeners.forEach((fn) => fn(snap));
@@ -108,8 +117,11 @@ class AutoSyncManager {
       }
     }, 30_000);
 
-    // Initial flush if there were queued items from an earlier offline session
-    void this.flushNow();
+    // Initial flush if there were queued items from an earlier offline session,
+    // delayed slightly so initial OAuth hash consumption runs first.
+    setTimeout(() => {
+      void this.flushNow();
+    }, 800);
 
     return () => {
       window.removeEventListener('online', handleOnline);

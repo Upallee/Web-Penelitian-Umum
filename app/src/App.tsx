@@ -140,16 +140,19 @@ function AppContent() {
         try {
           if (redirectResult.pendingAction === 'backup') {
             const up = await uploadBackupToGoogleDrive(redirectResult.accessToken);
+            autoSyncService.clearDriveReauth();
             await updateAppSettings({ lastDriveBackupAt: up.timestamp });
             await loadAll();
             showToast('Backup berhasil diunggah ke Google Drive Anda!', 'success');
           } else if (redirectResult.pendingAction === 'restore') {
             const bundle = await downloadBackupFromGoogleDrive(redirectResult.accessToken);
             const stats = await restoreBackupBundle(bundle, 'merge');
+            autoSyncService.clearDriveReauth();
             await loadAll();
             showToast(`Dipulihkan: ${stats.projects} proyek, ${stats.entries} entri.`, 'success');
           } else {
             const res = await completeGoogleLoginWithToken(redirectResult.accessToken);
+            autoSyncService.clearDriveReauth();
             await updateAppSettings({
               localProfile: {
                 name: res.profile.name,
@@ -374,7 +377,6 @@ function AppContent() {
         onCreateLocalAccount={async () => {}}
         onGoogleLogin={async () => {}}
         onJoinResearch={async () => {}}
-        onSkip={async () => {}}
       />
     );
   }
@@ -407,6 +409,7 @@ function AppContent() {
           }}
           onGoogleLogin={async (clientId) => {
             const res = await signInWithGoogleAndCollectSave(clientId, settings.serverUrl || SYSTEM_CONFIG.serverUrl);
+            autoSyncService.clearDriveReauth();
             await handleUpdateSettings({
               localProfile: {
                 name: res.profile.name,
@@ -447,9 +450,6 @@ function AppContent() {
             });
             await applyCollabSnapshot(snapshot, memberName);
             showToast(`Berhasil gabung ke "${snapshot.project.name}"!`, 'success');
-          }}
-          onSkip={async () => {
-            await handleUpdateSettings({ hasSeenOpening: true });
           }}
         />
         <UpdatePromptModal

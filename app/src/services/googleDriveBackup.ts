@@ -116,7 +116,9 @@ export const OAUTH_REDIRECT_STARTED = 'OAUTH_REDIRECT_STARTED';
 function saveCachedToken(token: string, expiresInSec = 3500): void {
   try {
     const expiresAt = Date.now() + expiresInSec * 1000;
-    sessionStorage.setItem(TOKEN_CACHE_KEY, JSON.stringify({ token, expiresAt }));
+    const payload = JSON.stringify({ token, expiresAt });
+    sessionStorage.setItem(TOKEN_CACHE_KEY, payload);
+    localStorage.setItem(TOKEN_CACHE_KEY, payload);
   } catch {
     // ignore storage errors
   }
@@ -124,7 +126,7 @@ function saveCachedToken(token: string, expiresInSec = 3500): void {
 
 export function getCachedGoogleToken(): string | null {
   try {
-    const raw = sessionStorage.getItem(TOKEN_CACHE_KEY);
+    const raw = localStorage.getItem(TOKEN_CACHE_KEY) || sessionStorage.getItem(TOKEN_CACHE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as { token?: string; expiresAt?: number };
     if (parsed.token && parsed.expiresAt && parsed.expiresAt > Date.now() + 60_000) {
@@ -139,6 +141,7 @@ export function getCachedGoogleToken(): string | null {
 export function clearCachedGoogleToken(): void {
   try {
     sessionStorage.removeItem(TOKEN_CACHE_KEY);
+    localStorage.removeItem(TOKEN_CACHE_KEY);
   } catch {
     // ignore
   }

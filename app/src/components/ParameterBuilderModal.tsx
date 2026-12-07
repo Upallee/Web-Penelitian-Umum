@@ -43,7 +43,6 @@ export function ParameterBuilderModal({
   const [dailySlotsInput, setDailySlotsInput] = useState('Pagi, Siang, Sore');
   const [allowPhoto, setAllowPhoto] = useState(false);
   const [allowNote, setAllowNote] = useState(true);
-  const [shareToServer, setShareToServer] = useState(true);
 
   const [metrics, setMetrics] = useState<MetricField[]>([
     { key: 'nilai_1', label: 'Metrik 1', unit: '', step: 0.1, decimals: 1 },
@@ -96,7 +95,6 @@ export function ParameterBuilderModal({
       setDailySlotsInput('Pagi, Siang, Sore');
       setAllowPhoto(false);
       setAllowNote(true);
-      setShareToServer(true);
     }
   }, [open, initialSchema, defaultCommodity]);
 
@@ -160,7 +158,7 @@ export function ParameterBuilderModal({
         allowNote,
       };
 
-      await onSave(schema, shareToServer, {
+      await onSave(schema, true, {
         commodity: commodity.trim() || 'Umum',
         description: description.trim(),
       });
@@ -448,10 +446,6 @@ export function ParameterBuilderModal({
             <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14 }}>
               <input type="checkbox" checked={allowNote} onChange={(e) => setAllowNote(e.target.checked)} />
               Sertakan kolom catatan lapangan
-            </label>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, fontWeight: 600, color: 'var(--leaf-dark)' }}>
-              <input type="checkbox" checked={shareToServer} onChange={(e) => setShareToServer(e.target.checked)} />
-              Simpan definisi parameter ini ke Bank Template Server (agar bisa dipakai peneliti lain)
             </label>
           </div>
 

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Dices, Plus, Sparkles, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Dices, Plus, Sparkles, Trash2, X } from 'lucide-react';
 import type {
   DesignType,
   FactorLevel,
@@ -41,10 +41,13 @@ export function ProjectWizardModal({ open, serverUrl, initialProject, onClose, o
   const [factor2Name, setFactor2Name] = useState('Faktor 2');
   const [factor2Levels, setFactor2Levels] = useState<FactorLevel[]>(DEFAULT_F2);
   const [replications, setReplications] = useState(3);
+  const [replicationsDraft, setReplicationsDraft] = useState('3');
   const [samplesPerPlot, setSamplesPerPlot] = useState(4);
+  const [samplesDraft, setSamplesDraft] = useState('4');
   const [plantingDate, setPlantingDate] = useState(todayIso());
   const [surveyorsText, setSurveyorsText] = useState('Peneliti 1');
   const [plotLayout, setPlotLayout] = useState<Record<string, string[]>>({});
+  const [layoutMode, setLayoutMode] = useState<'auto' | 'manual'>('auto');
   const [pendingParams, setPendingParams] = useState<ParameterSchema[] | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -61,10 +64,13 @@ export function ProjectWizardModal({ open, serverUrl, initialProject, onClose, o
       setFactor2Name(initialProject.factor2Name);
       setFactor2Levels(initialProject.factor2Levels);
       setReplications(initialProject.replications);
+      setReplicationsDraft(String(initialProject.replications));
       setSamplesPerPlot(initialProject.samplesPerPlot);
+      setSamplesDraft(String(initialProject.samplesPerPlot));
       setPlantingDate(initialProject.plantingDate);
       setSurveyorsText(initialProject.surveyors.join(', '));
       setPlotLayout(initialProject.plotLayout);
+      setLayoutMode('manual');
       setPendingParams(null);
     } else {
       setName('');
@@ -75,7 +81,9 @@ export function ProjectWizardModal({ open, serverUrl, initialProject, onClose, o
       setFactor2Name('Perlakuan / Faktor B');
       setFactor2Levels(DEFAULT_F2);
       setReplications(3);
+      setReplicationsDraft('3');
       setSamplesPerPlot(4);
+      setSamplesDraft('4');
       setPlantingDate(todayIso());
       setSurveyorsText('Peneliti Utama');
       setPlotLayout(
@@ -86,6 +94,7 @@ export function ProjectWizardModal({ open, serverUrl, initialProject, onClose, o
           replications: 3,
         })
       );
+      setLayoutMode('auto');
       setPendingParams(null);
     }
   }, [open, initialProject, serverUrl]);
@@ -108,6 +117,53 @@ export function ProjectWizardModal({ open, serverUrl, initialProject, onClose, o
     );
   };
 
+  const applyReplications = (nextVal: number) => {
+    const clamped = Math.min(12, Math.max(1, nextVal));
+    setReplications(clamped);
+    setReplicationsDraft(String(clamped));
+    if (layoutMode === 'manual') {
+      const fresh = generateRandomizedLayout({
+        designType,
+        factor1Levels,
+        factor2Levels,
+        replications: clamped,
+      });
+      const merged: Record<string, string[]> = {};
+      for (const rep of Object.keys(fresh)) {
+        merged[rep] = plotLayout[rep] && plotLayout[rep].length === fresh[rep].length ? plotLayout[rep] : fresh[rep];
+      }
+      setPlotLayout(merged);
+    } else {
+      regenerateLayout(designType, factor1Levels, factor2Levels, clamped);
+    }
+  };
+
+  const applySamples = (nextVal: number) => {
+    const clamped = Math.min(30, Math.max(1, nextVal));
+    setSamplesPerPlot(clamped);
+    setSamplesDraft(String(clamped));
+  };
+
+  const movePlotInRep = (rep: string, index: number, delta: -1 | 1) => {
+    const list = [...(plotLayout[rep] || [])];
+    const targetIdx = index + delta;
+    if (targetIdx < 0 || targetIdx >= list.length) return;
+    [list[index], list[targetIdx]] = [list[targetIdx], list[index]];
+    setPlotLayout({ ...plotLayout, [rep]: list });
+  };
+
+  const swapPlotInRep = (rep: string, index: number, nextCode: string) => {
+    const list = [...(plotLayout[rep] || [])];
+    const currentCode = list[index];
+    if (currentCode === nextCode) return;
+    const otherIndex = list.indexOf(nextCode);
+    if (otherIndex >= 0) {
+      list[otherIndex] = currentCode;
+    }
+    list[index] = nextCode;
+    setPlotLayout({ ...plotLayout, [rep]: list });
+  };
+
   const applyTemplate = (tpl: ResearchTemplateItem) => {
     setName(tpl.name);
     setCommodity(tpl.commodity);
@@ -117,7 +173,9 @@ export function ProjectWizardModal({ open, serverUrl, initialProject, onClose, o
     setFactor2Name(tpl.config.factor2Name);
     setFactor2Levels(tpl.config.factor2Levels);
     setReplications(tpl.config.replications);
+    setReplicationsDraft(String(tpl.config.replications));
     setSamplesPerPlot(tpl.config.samplesPerPlot);
+    setSamplesDraft(String(tpl.config.samplesPerPlot));
     setPendingParams(tpl.parameters);
     regenerateLayout(
       tpl.config.designType,
@@ -406,27 +464,90 @@ export function ProjectWizardModal({ open, serverUrl, initialProject, onClose, o
               <label className="field-label">Jumlah Ulangan (Blok)</label>
               <input
                 type="number"
+                inputMode="numeric"
                 min={1}
                 max={12}
                 className="input mono"
-                value={replications}
+                style={{ textAlign: 'center', marginBottom: 6 }}
+                value={replicationsDraft}
                 onChange={(e) => {
-                  const val = Math.max(1, Number(e.target.value) || 1);
-                  setReplications(val);
-                  regenerateLayout(designType, factor1Levels, factor2Levels, val);
+                  const raw = e.target.value;
+                  setReplicationsDraft(raw);
+                  const parsed = parseInt(raw, 10);
+                  if (!Number.isNaN(parsed) && parsed >= 1 && parsed <= 12) {
+                    setReplications(parsed);
+                    regenerateLayout(designType, factor1Levels, factor2Levels, parsed);
+                  }
+                }}
+                onBlur={() => {
+                  const parsed = parseInt(replicationsDraft, 10);
+                  applyReplications(Number.isNaN(parsed) ? 1 : parsed);
                 }}
               />
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+                <button
+                  type="button"
+                  className="btn btn--secondary btn--sm"
+                  onClick={() => applyReplications(replications - 1)}
+                  disabled={replications <= 1}
+                  aria-label="Kurangi ulangan"
+                >
+                  −
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--secondary btn--sm"
+                  onClick={() => applyReplications(replications + 1)}
+                  disabled={replications >= 12}
+                  aria-label="Tambah ulangan"
+                >
+                  +
+                </button>
+              </div>
             </div>
             <div className="field-group">
               <label className="field-label">Sampel / Petak</label>
               <input
                 type="number"
+                inputMode="numeric"
                 min={1}
                 max={30}
                 className="input mono"
-                value={samplesPerPlot}
-                onChange={(e) => setSamplesPerPlot(Math.max(1, Number(e.target.value) || 1))}
+                style={{ textAlign: 'center', marginBottom: 6 }}
+                value={samplesDraft}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  setSamplesDraft(raw);
+                  const parsed = parseInt(raw, 10);
+                  if (!Number.isNaN(parsed) && parsed >= 1 && parsed <= 30) {
+                    setSamplesPerPlot(parsed);
+                  }
+                }}
+                onBlur={() => {
+                  const parsed = parseInt(samplesDraft, 10);
+                  applySamples(Number.isNaN(parsed) ? 1 : parsed);
+                }}
               />
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+                <button
+                  type="button"
+                  className="btn btn--secondary btn--sm"
+                  onClick={() => applySamples(samplesPerPlot - 1)}
+                  disabled={samplesPerPlot <= 1}
+                  aria-label="Kurangi sampel"
+                >
+                  −
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--secondary btn--sm"
+                  onClick={() => applySamples(samplesPerPlot + 1)}
+                  disabled={samplesPerPlot >= 30}
+                  aria-label="Tambah sampel"
+                >
+                  +
+                </button>
+              </div>
             </div>
           </div>
 
@@ -441,32 +562,115 @@ export function ProjectWizardModal({ open, serverUrl, initialProject, onClose, o
           </div>
 
           <div className="card" style={{ marginBottom: 14 }}>
-            <div className="section-header" style={{ marginBottom: 8 }}>
-              <span className="field-label">Denah Acak Petak ({totalPlots} Petak)</span>
-              <button
-                type="button"
-                className="btn btn--secondary btn--sm"
-                onClick={() => regenerateLayout()}
-              >
-                <Dices size={14} /> Acak Ulang
-              </button>
-            </div>
-            <div className="denah-scroll">
-              <div className="denah-grid">
-                {Object.entries(plotLayout).map(([rep, codes]) => (
-                  <div key={rep} className="denah-rep">
-                    <div className="denah-rep__title">{rep}</div>
-                    <div className="denah-plots">
-                      {codes.map((c, i) => (
-                        <span key={`${rep}-${i}`} className="badge badge--leaf" style={{ justifyContent: 'center' }}>
-                          {c}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                ))}
+            <div className="section-header" style={{ marginBottom: 8, flexWrap: 'wrap' }}>
+              <span className="field-label">Denah Petak ({totalPlots} Petak)</span>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className={`chip ${layoutMode === 'auto' ? 'chip--active' : ''}`}
+                  style={{ minHeight: 30, padding: '3px 10px', fontSize: 12 }}
+                  onClick={() => setLayoutMode('auto')}
+                >
+                  Acak Otomatis
+                </button>
+                <button
+                  type="button"
+                  className={`chip ${layoutMode === 'manual' ? 'chip--active' : ''}`}
+                  style={{ minHeight: 30, padding: '3px 10px', fontSize: 12 }}
+                  onClick={() => setLayoutMode('manual')}
+                >
+                  Atur Manual
+                </button>
+                {layoutMode === 'auto' && (
+                  <button
+                    type="button"
+                    className="btn btn--secondary btn--sm"
+                    style={{ minHeight: 30, padding: '3px 10px', fontSize: 12 }}
+                    onClick={() => regenerateLayout()}
+                  >
+                    <Dices size={14} /> Acak Ulang
+                  </button>
+                )}
               </div>
             </div>
+
+            {layoutMode === 'manual' ? (
+              <div>
+                <p className="field-hint" style={{ marginTop: 0, marginBottom: 10 }}>
+                  Sesuaikan urutan petak dari atas ke bawah per ulangan sesuai denah lahan Anda (pilih kode untuk menukar posisi atau geser panah).
+                </p>
+                <div className="denah-scroll">
+                  <div className="denah-grid" style={{ gridAutoColumns: 'minmax(168px, 1fr)' }}>
+                    {Object.entries(plotLayout).map(([rep, codes]) => (
+                      <div key={rep} className="denah-rep">
+                        <div className="denah-rep__title">{rep}</div>
+                        <div className="denah-plots">
+                          {codes.map((c, i) => (
+                            <div
+                              key={`${rep}-slot-${i}`}
+                              style={{ display: 'flex', alignItems: 'center', gap: 4 }}
+                            >
+                              <span className="mono" style={{ fontSize: 11, color: 'var(--ink-soft)', width: 18 }}>
+                                {i + 1}.
+                              </span>
+                              <select
+                                className="select mono"
+                                style={{ minHeight: 34, padding: '4px 6px', fontSize: 12, flex: 1 }}
+                                value={c}
+                                onChange={(e) => swapPlotInRep(rep, i, e.target.value)}
+                              >
+                                {codes.map((opt) => (
+                                  <option key={opt} value={opt}>
+                                    {opt}
+                                  </option>
+                                ))}
+                              </select>
+                              <button
+                                type="button"
+                                className="btn btn--ghost btn--sm"
+                                style={{ minHeight: 32, padding: '2px 4px' }}
+                                disabled={i === 0}
+                                onClick={() => movePlotInRep(rep, i, -1)}
+                                title="Naikkan"
+                              >
+                                <ArrowUp size={13} />
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn--ghost btn--sm"
+                                style={{ minHeight: 32, padding: '2px 4px' }}
+                                disabled={i === codes.length - 1}
+                                onClick={() => movePlotInRep(rep, i, 1)}
+                                title="Turunkan"
+                              >
+                                <ArrowDown size={13} />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="denah-scroll">
+                <div className="denah-grid">
+                  {Object.entries(plotLayout).map(([rep, codes]) => (
+                    <div key={rep} className="denah-rep">
+                      <div className="denah-rep__title">{rep}</div>
+                      <div className="denah-plots">
+                        {codes.map((c, i) => (
+                          <span key={`${rep}-${i}`} className="badge badge--leaf" style={{ justifyContent: 'center' }}>
+                            {c}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           <button type="submit" className="btn btn--primary btn--full" disabled={saving}>

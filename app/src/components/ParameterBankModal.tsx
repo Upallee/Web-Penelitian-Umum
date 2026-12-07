@@ -129,7 +129,7 @@ export function ParameterBankModal({
             {items.map((item) => (
               <div key={item.id} className="card">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
-                  <div>
+                  <div style={{ minWidth: 0, flex: 1 }}>
                     <div style={{ fontWeight: 700, fontSize: 15 }}>{item.name}</div>
                     <div className="field-hint">
                       {item.commodity} • {item.schema.scope === 'per_sampel' ? 'Per Sampel' : item.schema.scope === 'per_petak' ? 'Per Petak' : 'Global'} • {item.schema.unit || '-'}

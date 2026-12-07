@@ -65,12 +65,12 @@ export function InputPage({
 
       <div
         className="card"
-        style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}
+        style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, cursor: 'pointer' }}
         onClick={onOpenPlantStatus}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <HeartCrack size={20} color="var(--rust)" />
-          <div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1 }}>
+          <HeartCrack size={20} color="var(--rust)" style={{ flexShrink: 0 }} />
+          <div style={{ minWidth: 0 }}>
             <div style={{ fontWeight: 700, fontSize: 15 }}>Status Tanaman (Mati / Sulam)</div>
             <div className="field-hint">Tandai sampel mati agar dilewati saat input</div>
           </div>
@@ -103,9 +103,9 @@ export function InputPage({
                         : null;
 
                   return (
-                    <div key={param.id} className="card" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <div key={param.id} className="card" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <div
-                        style={{ flex: 1, cursor: 'pointer' }}
+                        style={{ flex: 1, minWidth: 0, cursor: 'pointer' }}
                         onClick={() => onSelectParameter(param.id)}
                       >
                         <div style={{ fontWeight: 700, fontSize: 15 }}>{param.name}</div>
