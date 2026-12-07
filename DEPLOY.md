@@ -101,6 +101,18 @@ PWA **wajib berjalan di HTTPS** agar Service Worker (offline + reset cache otoma
 2. Di tab **Settings → Secrets and variables → Actions → Variables** pada repo GitHub Anda, tambahkan **Variables**:
    - `VITE_SERVER_URL` = `https://api.domainanda.com`
    - `VITE_GOOGLE_CLIENT_ID` = `xxxx.apps.googleusercontent.com`
+   - `VITE_WEB_APP_URL` = `https://nama-site-anda.netlify.app`
+3. **PENTING — Buat Signing Keystore Android (1 kali saja)** agar APK bisa **di-update langsung dari dalam aplikasi** tanpa error *Package conflicts* atau *App not installed*:
+   - Jalankan di PowerShell Windows (ganti password sesuai keinginan, simpan keystore ini aman dan JANGAN di-commit ke GitHub):
+     ```powershell
+     & "C:\Program Files\Java\jdk-21.0.11\bin\keytool.exe" -genkeypair -v -keystore "$env:USERPROFILE\agronote-release.jks" -alias agronote -keyalg RSA -keysize 2048 -validity 10000
+     [Convert]::ToBase64String([IO.File]::ReadAllBytes("$env:USERPROFILE\agronote-release.jks")) | Set-Clipboard
+     ```
+   - Buka **GitHub Repo → Settings → Secrets and variables → Actions → tab Secrets → New repository secret**, lalu tambahkan 4 Secrets:
+     - `ANDROID_KEYSTORE_BASE64` = tempel (Paste) hasil dari clipboard di atas
+     - `ANDROID_KEYSTORE_PASSWORD` = password keystore yang Anda masukkan tadi
+     - `ANDROID_KEY_ALIAS` = `agronote`
+     - `ANDROID_KEY_PASSWORD` = password key (biasanya sama dengan password keystore)
 3. Push kode dari folder `d:\Web Penelitian Umum` ke GitHub:
    ```powershell
    cd "d:\Web Penelitian Umum"

@@ -1,4 +1,4 @@
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import { SYSTEM_CONFIG } from './appConfig';
 
 export const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.0.0';
@@ -6,11 +6,47 @@ export const APP_BUILD_ID = typeof __APP_BUILD_ID__ !== 'undefined' ? __APP_BUIL
 
 export const DEFAULT_GITHUB_REPO = SYSTEM_CONFIG.githubRepo;
 
+export interface ApkDownloadProgress {
+  percent: number;
+  receivedBytes: number;
+  totalBytes: number;
+}
+
+interface ApkUpdaterPlugin {
+  downloadApk(options: { url: string }): Promise<{ filePath: string; fileSize: number }>;
+  installApk(options: { filePath?: string }): Promise<{ needsPermission?: boolean; launched?: boolean }>;
+  addListener(
+    eventName: 'downloadProgress',
+    listenerFunc: (data: ApkDownloadProgress) => void
+  ): Promise<PluginListenerHandle>;
+}
+
+const ApkUpdater = registerPlugin<ApkUpdaterPlugin>('ApkUpdater');
+
+export async function downloadApkInApp(
+  url: string,
+  onProgress: (p: ApkDownloadProgress) => void
+): Promise<{ filePath: string; fileSize: number }> {
+  const handle = await ApkUpdater.addListener('downloadProgress', onProgress);
+  try {
+    return await ApkUpdater.downloadApk({ url });
+  } finally {
+    await handle.remove();
+  }
+}
+
+export async function installDownloadedApk(
+  filePath: string
+): Promise<{ needsPermission?: boolean; launched?: boolean }> {
+  return ApkUpdater.installApk({ filePath });
+}
+
 export interface UpdateAvailableInfo {
   source: 'pwa_sw' | 'web_version' | 'github_apk';
   latestVersion: string;
   notes?: string;
   downloadUrl?: string;
+  isDirectApk?: boolean;
 }
 
 export function normalizeGithubRepo(repo: string): string {
@@ -74,6 +110,7 @@ export async function checkForRemoteUpdate(githubRepo: string): Promise<UpdateAv
         latestVersion: release.version,
         notes: release.notes || 'Versi baru aplikasi Android (.apk) tersedia di GitHub Releases.',
         downloadUrl: release.apkUrl || release.releaseUrl,
+        isDirectApk: Boolean(release.apkUrl),
       };
     }
     return null;

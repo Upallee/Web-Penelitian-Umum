@@ -220,6 +220,16 @@ export function AkunBackupPage({
     setBusy(true);
     try {
       const release = await fetchLatestGithubRelease(effectiveRepo);
+      if (Capacitor.isNativePlatform() && release?.apkUrl) {
+        onNotifyUpdateAvailable({
+          source: 'github_apk',
+          latestVersion: release.version,
+          notes: release.notes || 'Unduh & pasang APK langsung dari dalam aplikasi.',
+          downloadUrl: release.apkUrl,
+          isDirectApk: true,
+        });
+        return;
+      }
       const url = release?.apkUrl || release?.releaseUrl || `https://github.com/${effectiveRepo}/releases/latest`;
       window.open(url, '_blank', 'noopener,noreferrer');
     } finally {
@@ -448,40 +458,42 @@ export function AkunBackupPage({
         )}
       </div>
 
-      {/* Collapsed Developer Override (for local testing only) */}
-      <details className="card" style={{ fontSize: 13 }}>
-        <summary style={{ cursor: 'pointer', fontWeight: 600, color: 'var(--ink-soft)' }}>
-          Konfigurasi Developer (Opsional / Testing Lokal)
-        </summary>
-        <div style={{ marginTop: 12 }}>
-          <div className="field-group">
-            <label className="field-label">URL Server Template & Tim</label>
-            <input className="input mono" value={serverUrlInput} onChange={(e) => setServerUrlInput(e.target.value)} />
+      {/* Collapsed Developer Override (only shown in local dev mode) */}
+      {import.meta.env.DEV && (
+        <details className="card" style={{ fontSize: 13 }}>
+          <summary style={{ cursor: 'pointer', fontWeight: 600, color: 'var(--ink-soft)' }}>
+            Konfigurasi Developer (Mode Dev Lokal)
+          </summary>
+          <div style={{ marginTop: 12 }}>
+            <div className="field-group">
+              <label className="field-label">URL Server Template & Tim</label>
+              <input className="input mono" value={serverUrlInput} onChange={(e) => setServerUrlInput(e.target.value)} />
+            </div>
+            <div className="field-group">
+              <label className="field-label">Google OAuth Client ID</label>
+              <input className="input mono" value={clientIdInput} onChange={(e) => setClientIdInput(e.target.value)} />
+            </div>
+            <div className="field-group">
+              <label className="field-label">GitHub Repository (owner/repo)</label>
+              <input className="input mono" value={githubRepoInput} onChange={(e) => setGithubRepoInput(e.target.value)} />
+            </div>
+            <button
+              type="button"
+              className="btn btn--secondary btn--sm btn--full"
+              onClick={async () => {
+                await onUpdateSettings({
+                  serverUrl: serverUrlInput.trim(),
+                  googleClientId: clientIdInput.trim(),
+                  githubRepo: githubRepoInput.trim(),
+                });
+                showToast('Konfigurasi developer disimpan.', 'info');
+              }}
+            >
+              Simpan Override
+            </button>
           </div>
-          <div className="field-group">
-            <label className="field-label">Google OAuth Client ID</label>
-            <input className="input mono" value={clientIdInput} onChange={(e) => setClientIdInput(e.target.value)} />
-          </div>
-          <div className="field-group">
-            <label className="field-label">GitHub Repository (owner/repo)</label>
-            <input className="input mono" value={githubRepoInput} onChange={(e) => setGithubRepoInput(e.target.value)} />
-          </div>
-          <button
-            type="button"
-            className="btn btn--secondary btn--sm btn--full"
-            onClick={async () => {
-              await onUpdateSettings({
-                serverUrl: serverUrlInput.trim(),
-                googleClientId: clientIdInput.trim(),
-                githubRepo: githubRepoInput.trim(),
-              });
-              showToast('Konfigurasi developer disimpan.', 'info');
-            }}
-          >
-            Simpan Override
-          </button>
-        </div>
-      </details>
+        </details>
+      )}
     </div>
   );
 }
