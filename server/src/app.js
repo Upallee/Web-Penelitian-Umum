@@ -39,6 +39,20 @@ export async function createApp({ dbUrl, authToken } = {}) {
     res.json({ ok: true, service: 'agronote-server', timestamp: new Date().toISOString() });
   });
 
+  app.get('/oauth-bridge.html', (_req, res) => {
+    res.type('html').send(`<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AgroNote OAuth</title></head>
+<body style="font-family:system-ui,sans-serif;background:#F3F4EE;color:#23281F;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;text-align:center;">
+  <div><h2>Mengalihkan ke AgroNote...</h2><a id="l" href="id.agronote.app://oauth">Buka AgroNote</a></div>
+  <script>
+    var h = window.location.hash || '';
+    var target = 'id.agronote.app://oauth' + h;
+    document.getElementById('l').href = target;
+    window.location.replace(target);
+  </script>
+</body></html>`);
+  });
+
   // ──────────────────────────────────────────────────
   // Auth & User Telemetry (Login tracking)
   // ──────────────────────────────────────────────────

@@ -1,7 +1,10 @@
+import { App as CapApp } from '@capacitor/app';
+import { Browser } from '@capacitor/browser';
 import { Capacitor } from '@capacitor/core';
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import { db } from '../db/dexieDb';
+import { SYSTEM_CONFIG } from './appConfig';
 import type {
   ObservationEntry,
   ParameterDefinition,
@@ -98,53 +101,198 @@ export async function exportLocalBackupFile(): Promise<void> {
 }
 
 // ────────────────────────────────────────────────────────────
-// Google Drive OAuth Backup (Client-side, user's own Drive)
+// Google Drive OAuth Backup (Redirect Flow + Android Chrome Tab Bridge)
+// Menghindari bug popup /gsi/transform blank putih di Mobile PWA & WebView
 // ────────────────────────────────────────────────────────────
-interface GoogleTokenResponse {
-  access_token?: string;
-  error?: string;
-}
+const TOKEN_CACHE_KEY = 'agronote_google_token_cache';
+const PENDING_ACTION_KEY = 'agronote_google_pending_action';
+const OAUTH_SCOPES =
+  'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/userinfo.profile https://www.googleapis.com/auth/userinfo.email';
 
-declare global {
-  interface Window {
-    google?: {
-      accounts?: {
-        oauth2?: {
-          initTokenClient: (cfg: {
-            client_id: string;
-            scope: string;
-            callback: (resp: GoogleTokenResponse) => void;
-          }) => { requestAccessToken: (opts?: { prompt?: string }) => void };
-        };
-      };
-    };
+export type GooglePendingAction = 'login' | 'backup' | 'restore';
+
+export const OAUTH_REDIRECT_STARTED = 'OAUTH_REDIRECT_STARTED';
+
+function saveCachedToken(token: string, expiresInSec = 3500): void {
+  try {
+    const expiresAt = Date.now() + expiresInSec * 1000;
+    sessionStorage.setItem(TOKEN_CACHE_KEY, JSON.stringify({ token, expiresAt }));
+  } catch {
+    // ignore storage errors
   }
 }
 
-export function requestGoogleDriveToken(clientId: string): Promise<string> {
-  return new Promise((resolve, reject) => {
-    if (!clientId.trim()) {
-      reject(new Error('Google OAuth Client ID belum diisi di Pengaturan.'));
-      return;
+export function getCachedGoogleToken(): string | null {
+  try {
+    const raw = sessionStorage.getItem(TOKEN_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { token?: string; expiresAt?: number };
+    if (parsed.token && parsed.expiresAt && parsed.expiresAt > Date.now() + 60_000) {
+      return parsed.token;
     }
-    const initTokenClient = window.google?.accounts?.oauth2?.initTokenClient;
-    if (!initTokenClient) {
-      reject(new Error('Google Identity Services belum termuat (cek koneksi internet).'));
-      return;
-    }
-    const client = initTokenClient({
-      client_id: clientId.trim(),
-      scope: 'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/userinfo.profile https://www.googleapis.com/auth/userinfo.email',
-      callback: (resp) => {
-        if (resp.error || !resp.access_token) {
-          reject(new Error(resp.error || 'Gagal mendapatkan izin Google Drive.'));
-          return;
-        }
-        resolve(resp.access_token);
-      },
-    });
-    client.requestAccessToken({ prompt: '' });
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
+export function clearCachedGoogleToken(): void {
+  try {
+    sessionStorage.removeItem(TOKEN_CACHE_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+function resolveRedirectUri(serverUrl?: string): string {
+  if (!Capacitor.isNativePlatform()) {
+    return `${window.location.origin}/oauth-bridge.html`;
+  }
+  const base = (SYSTEM_CONFIG.webAppUrl || serverUrl || '').trim().replace(/\/+$/, '');
+  if (!base) {
+    throw new Error('URL Web App (VITE_WEB_APP_URL) belum dikonfigurasi untuk login Google di Android.');
+  }
+  return `${base}/oauth-bridge.html`;
+}
+
+function buildGoogleAuthUrl(clientId: string, redirectUri: string, state: string): string {
+  const params = new URLSearchParams({
+    client_id: clientId.trim(),
+    redirect_uri: redirectUri,
+    response_type: 'token',
+    scope: OAUTH_SCOPES,
+    include_granted_scopes: 'true',
+    prompt: 'select_account consent',
+    state,
   });
+  return `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
+}
+
+export async function requestGoogleDriveToken(
+  clientId: string,
+  options?: { pendingAction?: GooglePendingAction; serverUrl?: string; forceFresh?: boolean }
+): Promise<string> {
+  if (!clientId.trim()) {
+    throw new Error('Google OAuth Client ID belum dikonfigurasi.');
+  }
+
+  if (!options?.forceFresh) {
+    const cached = getCachedGoogleToken();
+    if (cached) return cached;
+  }
+
+  const redirectUri = resolveRedirectUri(options?.serverUrl);
+  const isNative = Capacitor.isNativePlatform();
+  const state = isNative ? 'android_app' : 'web_app';
+  const authUrl = buildGoogleAuthUrl(clientId, redirectUri, state);
+
+  if (!isNative) {
+    try {
+      sessionStorage.setItem(PENDING_ACTION_KEY, options?.pendingAction || 'login');
+    } catch {
+      // ignore
+    }
+    window.location.assign(authUrl);
+    throw new Error(OAUTH_REDIRECT_STARTED);
+  }
+
+  // Native Android: Chrome Custom Tab -> Netlify/Server oauth-bridge.html -> id.agronote.app://oauth
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    let handleRef: { remove: () => Promise<void> } | null = null;
+    let browserClosedRef: { remove: () => Promise<void> } | null = null;
+
+    const cleanup = () => {
+      void handleRef?.remove();
+      void browserClosedRef?.remove();
+    };
+
+    const timeout = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        cleanup();
+        reject(new Error('Login Google timeout. Silakan coba lagi.'));
+      }
+    }, 180_000);
+
+    CapApp.addListener('appUrlOpen', async ({ url }) => {
+      if (!url || !url.startsWith('id.agronote.app://oauth')) return;
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeout);
+      cleanup();
+      try {
+        await Browser.close();
+      } catch {
+        // ignore if already closed
+      }
+      const hashPart = url.includes('#') ? url.split('#')[1] : url.split('?')[1] || '';
+      const params = new URLSearchParams(hashPart);
+      const token = params.get('access_token');
+      const err = params.get('error');
+      const expiresIn = Number(params.get('expires_in') || '3500');
+      if (err || !token) {
+        reject(new Error(err || 'Izin Google ditolak atau gagal.'));
+        return;
+      }
+      saveCachedToken(token, expiresIn);
+      resolve(token);
+    }).then((h) => {
+      handleRef = h;
+    });
+
+    Browser.addListener('browserFinished', () => {
+      setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timeout);
+          cleanup();
+          reject(new Error('Login Google dibatalkan.'));
+        }
+      }, 1000);
+    }).then((h) => {
+      browserClosedRef = h;
+    });
+
+    void Browser.open({ url: authUrl });
+  });
+}
+
+export function consumeGoogleOAuthRedirectFromUrl(): {
+  accessToken: string | null;
+  error: string | null;
+  pendingAction: GooglePendingAction;
+} {
+  if (typeof window === 'undefined') {
+    return { accessToken: null, error: null, pendingAction: 'login' };
+  }
+  const hash = window.location.hash || '';
+  if (!hash.includes('access_token=') && !hash.includes('error=')) {
+    return { accessToken: null, error: null, pendingAction: 'login' };
+  }
+
+  const params = new URLSearchParams(hash.replace(/^#/, ''));
+  const accessToken = params.get('access_token');
+  const error = params.get('error');
+  const expiresIn = Number(params.get('expires_in') || '3500');
+
+  let pendingAction: GooglePendingAction = 'login';
+  try {
+    const savedAction = sessionStorage.getItem(PENDING_ACTION_KEY) as GooglePendingAction | null;
+    if (savedAction) pendingAction = savedAction;
+    sessionStorage.removeItem(PENDING_ACTION_KEY);
+  } catch {
+    // ignore
+  }
+
+  // Clean token from address bar immediately
+  window.history.replaceState({}, document.title, window.location.pathname + window.location.search);
+
+  if (accessToken) {
+    saveCachedToken(accessToken, expiresIn);
+  }
+
+  return { accessToken, error, pendingAction };
 }
 
 export async function fetchGoogleUserProfile(accessToken: string): Promise<{
@@ -164,12 +312,11 @@ export async function fetchGoogleUserProfile(accessToken: string): Promise<{
   };
 }
 
-export async function signInWithGoogleAndCollectSave(clientId: string): Promise<{
+export async function completeGoogleLoginWithToken(accessToken: string): Promise<{
   accessToken: string;
   profile: { name: string; email: string };
   restored: { found: boolean; projects: number; parameters: number; entries: number };
 }> {
-  const accessToken = await requestGoogleDriveToken(clientId);
   const profile = await fetchGoogleUserProfile(accessToken);
   const existingId = await findExistingDriveBackupFile(accessToken);
   if (!existingId) {
@@ -186,6 +333,22 @@ export async function signInWithGoogleAndCollectSave(clientId: string): Promise<
     profile,
     restored: { found: true, ...stats },
   };
+}
+
+export async function signInWithGoogleAndCollectSave(
+  clientId: string,
+  serverUrl?: string
+): Promise<{
+  accessToken: string;
+  profile: { name: string; email: string };
+  restored: { found: boolean; projects: number; parameters: number; entries: number };
+}> {
+  const accessToken = await requestGoogleDriveToken(clientId, {
+    pendingAction: 'login',
+    serverUrl,
+    forceFresh: true,
+  });
+  return completeGoogleLoginWithToken(accessToken);
 }
 
 const DRIVE_BACKUP_FILENAME = 'AgroNote_AutoBackup.json';

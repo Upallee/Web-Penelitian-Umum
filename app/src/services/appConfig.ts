@@ -9,8 +9,18 @@ function inferGithubRepoFromLocation(): string {
   return '';
 }
 
+function inferWebAppUrl(): string {
+  const fromEnv = (import.meta.env?.VITE_WEB_APP_URL || '').trim().replace(/\/+$/, '');
+  if (fromEnv) return fromEnv;
+  if (typeof window !== 'undefined' && window.location.protocol.startsWith('http') && window.location.hostname !== 'localhost') {
+    return window.location.origin;
+  }
+  return '';
+}
+
 export const SYSTEM_CONFIG = {
   serverUrl: (import.meta.env?.VITE_SERVER_URL || 'http://localhost:4000').trim(),
   googleClientId: (import.meta.env?.VITE_GOOGLE_CLIENT_ID || '').trim(),
   githubRepo: (import.meta.env?.VITE_GITHUB_REPO || '').trim() || inferGithubRepoFromLocation(),
+  webAppUrl: inferWebAppUrl(),
 };

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mengalihkan ke AgroNote...</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #F3F4EE; color: #23281F; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 24px; text-align: center; }
+    .card { background: #fff; border: 1px solid #DCDFD3; border-radius: 12px; padding: 24px; max-width: 380px; }
+    .btn { display: inline-block; margin-top: 14px; padding: 10px 16px; background: #3F7D4A; color: #fff; text-decoration: none; border-radius: 8px; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2 style="margin-top:0;">Login Google Berhasil</h2>
+    <p id="status">Mengembalikan Anda ke aplikasi AgroNote...</p>
+    <a id="fallback-link" class="btn" href="/">Buka AgroNote</a>
+  </div>
+  <script>
+    (function () {
+      var hash = window.location.hash || '';
+      var search = window.location.search || '';
+      var params = new URLSearchParams(hash.replace(/^#/, ''));
+      var state = params.get('state') || '';
+      var fallback = document.getElementById('fallback-link');
+
+      if (state.indexOf('android_app') === 0) {
+        var deepLink = 'id.agronote.app://oauth' + hash + search;
+        fallback.href = deepLink;
+        window.location.replace(deepLink);
+      } else {
+        var webUrl = '/' + hash + search;
+        fallback.href = webUrl;
+        window.location.replace(webUrl);
+      }
+    })();
+  </script>
+</body>
+</html>

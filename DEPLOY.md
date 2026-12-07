@@ -67,8 +67,12 @@ Agar tombol **"Masuk dengan Google"** di aplikasi bisa langsung memunculkan popu
    - Name: `AgroNote Web & PWA`.
    - **Authorized JavaScript origins** (WAJIB diisi persis tanpa garis miring `/` di akhir):
      - Untuk testing lokal: `http://localhost:5173`
-     - Untuk domain web Anda (misal Vercel/Netlify/GitHub Pages): `https://agronote.vercel.app` (atau domain custom Anda)
+     - Untuk domain web Anda (Netlify): `https://nama-site-anda.netlify.app`
      - Untuk Capacitor Android (`androidScheme: 'https'`): `https://localhost`
+   - **Authorised redirect URIs** (WAJIB agar login Google tidak berhenti di `/transform`):
+     - `http://localhost:5173/oauth-bridge.html`
+     - `https://nama-site-anda.netlify.app/oauth-bridge.html`
+     - *(Opsional fallback)* `https://nama-service-anda.onrender.com/oauth-bridge.html`
    - Klik **Create**, lalu salin **Client ID** (`xxxx.apps.googleusercontent.com`).
 
 ---

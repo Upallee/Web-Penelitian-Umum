@@ -28,20 +28,40 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
+      - name: Determine release version
+        id: ver
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            APP_VER="${GITHUB_REF_NAME#v}"
+          else
+            APP_VER=$(node -p "require('./app/package.json').version")
+          fi
+          echo "APP_VER=${APP_VER}" >> "$GITHUB_ENV"
+          echo "BUILD_NUM=${GITHUB_RUN_NUMBER:-1}" >> "$GITHUB_ENV"
+
       - name: Install dependencies and build PWA
         working-directory: app
         env:
+          VITE_APP_VERSION: ${{ env.APP_VER }}
           VITE_GITHUB_REPO: ${{ github.repository }}
           VITE_SERVER_URL: ${{ vars.VITE_SERVER_URL }}
           VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
+          VITE_WEB_APP_URL: ${{ vars.VITE_WEB_APP_URL }}
         run: |
           npm ci
           npm run build
           npx cap sync android
 
-      - name: Build Android Debug APK
+      - name: Sync Android versionName and Build APK
         working-directory: app/android
         run: |
+          node -e "
+            const fs = require('fs');
+            let g = fs.readFileSync('app/build.gradle', 'utf8');
+            g = g.replace(/versionCode\s+\d+/, 'versionCode ${BUILD_NUM}');
+            g = g.replace(/versionName\s+\"[^\"]+\"/, 'versionName \"${APP_VER}\"');
+            fs.writeFileSync('app/build.gradle', g);
+          "
           chmod +x gradlew
           ./gradlew assembleDebug
 

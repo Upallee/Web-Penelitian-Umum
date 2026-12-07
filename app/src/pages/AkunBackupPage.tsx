@@ -21,6 +21,7 @@ import { SYSTEM_CONFIG } from '../services/appConfig';
 import {
   downloadBackupFromGoogleDrive,
   exportLocalBackupFile,
+  OAUTH_REDIRECT_STARTED,
   requestGoogleDriveToken,
   restoreBackupBundle,
   signInWithGoogleAndCollectSave,
@@ -106,7 +107,7 @@ export function AkunBackupPage({
     }
     setBusy(true);
     try {
-      const res = await signInWithGoogleAndCollectSave(effectiveClientId);
+      const res = await signInWithGoogleAndCollectSave(effectiveClientId, effectiveServerUrl);
       await onUpdateSettings({
         localProfile: {
           name: res.profile.name,
@@ -133,6 +134,7 @@ export function AkunBackupPage({
         showToast(`Masuk sebagai ${res.profile.name}. Belum ada save data di Drive akun ini.`, 'info');
       }
     } catch (err) {
+      if (err instanceof Error && err.message === OAUTH_REDIRECT_STARTED) return;
       showToast(err instanceof Error ? err.message : 'Gagal masuk via Google.', 'error');
     } finally {
       setBusy(false);
@@ -146,11 +148,15 @@ export function AkunBackupPage({
     }
     setBusy(true);
     try {
-      const token = await requestGoogleDriveToken(effectiveClientId);
+      const token = await requestGoogleDriveToken(effectiveClientId, {
+        pendingAction: 'backup',
+        serverUrl: effectiveServerUrl,
+      });
       const res = await uploadBackupToGoogleDrive(token);
       await onUpdateSettings({ lastDriveBackupAt: res.timestamp });
       showToast('Backup berhasil diunggah ke Google Drive Anda!', 'success');
     } catch (err) {
+      if (err instanceof Error && err.message === OAUTH_REDIRECT_STARTED) return;
       showToast(err instanceof Error ? err.message : 'Backup Google Drive gagal.', 'error');
     } finally {
       setBusy(false);
@@ -164,12 +170,16 @@ export function AkunBackupPage({
     }
     setBusy(true);
     try {
-      const token = await requestGoogleDriveToken(effectiveClientId);
+      const token = await requestGoogleDriveToken(effectiveClientId, {
+        pendingAction: 'restore',
+        serverUrl: effectiveServerUrl,
+      });
       const bundle = await downloadBackupFromGoogleDrive(token);
       const stats = await restoreBackupBundle(bundle, 'merge');
       await onRestoreDone();
       showToast(`Dipulihkan: ${stats.projects} proyek, ${stats.entries} entri.`, 'success');
     } catch (err) {
+      if (err instanceof Error && err.message === OAUTH_REDIRECT_STARTED) return;
       showToast(err instanceof Error ? err.message : 'Restore Google Drive gagal.', 'error');
     } finally {
       setBusy(false);

@@ -19,7 +19,14 @@ import type {
 } from './types/research';
 import { identifyUserTelemetry, joinCollabRoom, publishParameterTemplate, type CollabRoomSnapshot } from './services/serverApi';
 import { SYSTEM_CONFIG } from './services/appConfig';
-import { signInWithGoogleAndCollectSave } from './services/googleDriveBackup';
+import {
+  completeGoogleLoginWithToken,
+  consumeGoogleOAuthRedirectFromUrl,
+  downloadBackupFromGoogleDrive,
+  restoreBackupBundle,
+  signInWithGoogleAndCollectSave,
+  uploadBackupToGoogleDrive,
+} from './services/googleDriveBackup';
 import {
   APP_VERSION,
   applyWebUpdateAndResetCache,
@@ -122,7 +129,54 @@ function AppContent() {
 
   useEffect(() => {
     const timer = setTimeout(() => setSplashVisible(false), 850);
-    void loadAll().then((cfg) => {
+    const redirectResult = consumeGoogleOAuthRedirectFromUrl();
+
+    void loadAll().then(async (cfg) => {
+      if (redirectResult.error) {
+        showToast(`Login Google gagal: ${redirectResult.error}`, 'error');
+      } else if (redirectResult.accessToken) {
+        try {
+          if (redirectResult.pendingAction === 'backup') {
+            const up = await uploadBackupToGoogleDrive(redirectResult.accessToken);
+            await updateAppSettings({ lastDriveBackupAt: up.timestamp });
+            await loadAll();
+            showToast('Backup berhasil diunggah ke Google Drive Anda!', 'success');
+          } else if (redirectResult.pendingAction === 'restore') {
+            const bundle = await downloadBackupFromGoogleDrive(redirectResult.accessToken);
+            const stats = await restoreBackupBundle(bundle, 'merge');
+            await loadAll();
+            showToast(`Dipulihkan: ${stats.projects} proyek, ${stats.entries} entri.`, 'success');
+          } else {
+            const res = await completeGoogleLoginWithToken(redirectResult.accessToken);
+            await updateAppSettings({
+              localProfile: {
+                name: res.profile.name,
+                email: res.profile.email,
+                authProvider: 'google',
+                createdAt: new Date().toISOString(),
+              },
+              activeSurveyor: res.profile.name,
+              driveAutoBackup: true,
+              hasSeenOpening: true,
+            });
+            void identifyUserTelemetry(cfg.serverUrl || SYSTEM_CONFIG.serverUrl, {
+              deviceUserId: res.profile.email || res.profile.name,
+              name: res.profile.name,
+              email: res.profile.email,
+              authProvider: 'google',
+            });
+            await loadAll();
+            if (res.restored.found) {
+              showToast(`Login Google berhasil! ${res.restored.projects} proyek & ${res.restored.entries} entri dipulihkan.`, 'success');
+            } else {
+              showToast(`Masuk sebagai ${res.profile.name} berhasil!`, 'success');
+            }
+          }
+        } catch (err) {
+          showToast(err instanceof Error ? err.message : 'Gagal memproses data Google Drive.', 'error');
+        }
+      }
+
       void checkForRemoteUpdate(cfg.githubRepo).then((found) => {
         if (found) setUpdateInfo(found);
       });
@@ -142,7 +196,7 @@ function AppContent() {
     }
 
     return () => clearTimeout(timer);
-  }, [loadAll]);
+  }, [loadAll, showToast]);
 
   const handleUpdateSettings = async (patch: Partial<AppSettings>) => {
     const next = await updateAppSettings(patch);
@@ -333,7 +387,7 @@ function AppContent() {
             showToast(`Selamat datang, ${name}!`, 'success');
           }}
           onGoogleLogin={async (clientId) => {
-            const res = await signInWithGoogleAndCollectSave(clientId);
+            const res = await signInWithGoogleAndCollectSave(clientId, settings.serverUrl || SYSTEM_CONFIG.serverUrl);
             await handleUpdateSettings({
               localProfile: {
                 name: res.profile.name,

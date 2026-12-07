@@ -5,6 +5,7 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
 const pkg = JSON.parse(readFileSync(resolve(__dirname, 'package.json'), 'utf8')) as { version: string };
+const APP_VERSION = (process.env.VITE_APP_VERSION || pkg.version).replace(/^v/i, '');
 const BUILD_ID = new Date().toISOString();
 
 function emitVersionJsonPlugin(): Plugin {
@@ -17,9 +18,9 @@ function emitVersionJsonPlugin(): Plugin {
           outPath,
           JSON.stringify(
             {
-              version: pkg.version,
+              version: APP_VERSION,
               buildId: BUILD_ID,
-              notes: 'Pembaruan aplikasi & perbaikan cache PWA AgroNote.',
+              notes: 'Pembaruan aplikasi & perbaikan login Google AgroNote.',
             },
             null,
             2
@@ -34,7 +35,7 @@ function emitVersionJsonPlugin(): Plugin {
 
 export default defineConfig({
   define: {
-    __APP_VERSION__: JSON.stringify(pkg.version),
+    __APP_VERSION__: JSON.stringify(APP_VERSION),
     __APP_BUILD_ID__: JSON.stringify(BUILD_ID),
   },
   plugins: [
@@ -63,7 +64,7 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         cleanupOutdatedCaches: true,
-        navigateFallbackDenylist: [/^\/version\.json/, /^\/api/, /^\/privacy\.html/, /^\/terms\.html/],
+        navigateFallbackDenylist: [/^\/version\.json/, /^\/api/, /^\/privacy\.html/, /^\/terms\.html/, /^\/oauth-bridge\.html/],
       },
     }),
     emitVersionJsonPlugin(),

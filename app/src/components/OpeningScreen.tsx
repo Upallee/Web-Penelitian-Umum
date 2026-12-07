@@ -3,6 +3,7 @@ import { Capacitor } from '@capacitor/core';
 import { Download, Globe, Sprout, UserPlus, Users } from 'lucide-react';
 import { APP_VERSION, fetchLatestGithubRelease, normalizeGithubRepo } from '../services/appUpdater';
 import { SYSTEM_CONFIG } from '../services/appConfig';
+import { OAUTH_REDIRECT_STARTED } from '../services/googleDriveBackup';
 
 interface Props {
   showSplashOnly: boolean;
@@ -85,6 +86,9 @@ export function OpeningScreen({
     try {
       await onGoogleLogin(effectiveClientId);
     } catch (err) {
+      if (err instanceof Error && err.message === OAUTH_REDIRECT_STARTED) {
+        return;
+      }
       setErrorMsg(err instanceof Error ? err.message : 'Gagal login via Google.');
     } finally {
       setBusy(false);
