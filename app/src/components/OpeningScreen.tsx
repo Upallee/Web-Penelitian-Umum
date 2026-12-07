@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
-import { Download, Globe, Sprout, UserPlus, Users } from 'lucide-react';
+import { Download, Globe, UserPlus, Users } from 'lucide-react';
 import { APP_VERSION, fetchLatestGithubRelease, normalizeGithubRepo } from '../services/appUpdater';
 import { SYSTEM_CONFIG } from '../services/appConfig';
 import { OAUTH_REDIRECT_STARTED } from '../services/googleDriveBackup';
@@ -46,8 +46,11 @@ export function OpeningScreen({
   if (showSplashOnly) {
     return (
       <div className="splash-overlay" aria-label="Membuka AgroNote">
-        <div className="splash-logo">
-          <Sprout size={42} color="#B6E0BC" />
+        <div
+          className="splash-logo"
+          style={{ background: '#F3F4EE', border: '2px solid rgba(255,255,255,0.45)', padding: 8 }}
+        >
+          <img src="/logo.png" alt="Logo AgroNote" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
         </div>
         <h1 style={{ margin: '0 0 6px', fontSize: 26, fontWeight: 700, letterSpacing: '-0.01em' }}>
           AgroNote
@@ -115,17 +118,19 @@ export function OpeningScreen({
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
           <div
             style={{
-              width: 48,
-              height: 48,
+              width: 52,
+              height: 52,
               borderRadius: 14,
-              background: '#2C4A2E',
+              background: '#F3F4EE',
+              border: '1px solid var(--line)',
+              padding: 5,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               flexShrink: 0,
             }}
           >
-            <Sprout size={26} color="#B6E0BC" />
+            <img src="/logo.png" alt="Logo AgroNote" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
           </div>
           <div>
             <h1 style={{ margin: 0, fontSize: 21 }}>Selamat Datang di AgroNote</h1>

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import {
+  CheckCircle2,
   CloudUpload,
   Download,
   FolderCog,
@@ -18,7 +19,9 @@ import {
 import type { AppSettings, ResearchProject } from '../types/research';
 import { identifyUserTelemetry } from '../services/serverApi';
 import { SYSTEM_CONFIG } from '../services/appConfig';
+import type { AutoSyncSnapshot } from '../services/autoSyncService';
 import {
+  clearCachedGoogleToken,
   downloadBackupFromGoogleDrive,
   exportLocalBackupFile,
   OAUTH_REDIRECT_STARTED,
@@ -41,31 +44,31 @@ import { useToast } from '../components/Toast';
 interface Props {
   settings: AppSettings;
   projects: ResearchProject[];
+  syncSnapshot: AutoSyncSnapshot;
   onUpdateSettings: (patch: Partial<AppSettings>) => Promise<void>;
   onEditProject: (project: ResearchProject) => void;
   onDeleteProject: (projectId: string) => Promise<void>;
   onRestoreDone: () => Promise<void>;
   onOpenTeamCollab: () => void;
-  onOpenOpening: () => void;
   onNotifyUpdateAvailable: (info: UpdateAvailableInfo) => void;
 }
 
 export function AkunBackupPage({
   settings,
   projects,
+  syncSnapshot,
   onUpdateSettings,
   onEditProject,
   onDeleteProject,
   onRestoreDone,
   onOpenTeamCollab,
-  onOpenOpening,
   onNotifyUpdateAvailable,
 }: Props) {
   const { showToast } = useToast();
   const [localNameInput, setLocalNameInput] = useState(settings.localProfile?.name || '');
   const [localInstInput, setLocalInstInput] = useState(settings.localProfile?.institution || '');
 
-  // Optional developer overrides (collapsed by default)
+  // Optional developer overrides (only visible in dev mode)
   const [serverUrlInput, setServerUrlInput] = useState(settings.serverUrl || SYSTEM_CONFIG.serverUrl);
   const [githubRepoInput, setGithubRepoInput] = useState(settings.githubRepo || SYSTEM_CONFIG.githubRepo);
   const [clientIdInput, setClientIdInput] = useState(settings.googleClientId || SYSTEM_CONFIG.googleClientId);
@@ -76,6 +79,9 @@ export function AkunBackupPage({
   const effectiveServerUrl = (settings.serverUrl || SYSTEM_CONFIG.serverUrl).trim();
   const effectiveClientId = (settings.googleClientId || SYSTEM_CONFIG.googleClientId).trim();
   const effectiveRepo = normalizeGithubRepo(settings.githubRepo || SYSTEM_CONFIG.githubRepo);
+
+  const isGoogleLoggedIn = settings.localProfile?.authProvider === 'google';
+  const isLocalLoggedIn = settings.localProfile?.authProvider === 'local';
 
   const handleSaveLocalProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -139,6 +145,17 @@ export function AkunBackupPage({
     } finally {
       setBusy(false);
     }
+  };
+
+  const handleLogoutProfile = async () => {
+    clearCachedGoogleToken();
+    setLocalNameInput('');
+    setLocalInstInput('');
+    await onUpdateSettings({
+      localProfile: null,
+      driveAutoBackup: false,
+    });
+    showToast('Anda sudah keluar dari profil aktif.', 'info');
   };
 
   const handleDriveBackup = async () => {
@@ -239,72 +256,110 @@ export function AkunBackupPage({
 
   return (
     <div className="page-container">
-      {/* Unified Profile: Local Account or Google Sign-In */}
+      {/* Unified Profile Card — Cleanly reflects login state */}
       <div className="card">
         <div className="section-header">
           <h2 style={{ margin: 0, fontSize: 17, display: 'flex', alignItems: 'center', gap: 6 }}>
             <UserCheck size={18} color="var(--leaf)" /> Profil Peneliti
           </h2>
-          <button type="button" className="btn btn--ghost btn--sm" onClick={onOpenOpening}>
-            Tampilan Awal
-          </button>
+          {settings.localProfile && (
+            <span className="badge badge--leaf">
+              <CheckCircle2 size={12} /> {isGoogleLoggedIn ? 'Google Aktif' : 'Lokal Aktif'}
+            </span>
+          )}
         </div>
 
-        {settings.localProfile && (
-          <div className="card" style={{ background: 'var(--leaf-light)', borderColor: 'var(--leaf)', marginBottom: 12 }}>
+        {isGoogleLoggedIn && settings.localProfile ? (
+          <div className="card" style={{ background: 'var(--leaf-light)', borderColor: 'var(--leaf)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
               <div>
-                <div style={{ fontWeight: 700 }}>{settings.localProfile.name}</div>
-                <div className="field-hint">
-                  {settings.localProfile.authProvider === 'google' ? 'Terhubung dengan Google' : 'Akun Lokal Perangkat'}
-                  {settings.localProfile.email ? ` • ${settings.localProfile.email}` : ''}
+                <div style={{ fontWeight: 700, fontSize: 16 }}>{settings.localProfile.name}</div>
+                {settings.localProfile.email && (
+                  <div className="field-hint">{settings.localProfile.email}</div>
+                )}
+                <div className="field-hint" style={{ color: 'var(--leaf-dark)', marginTop: 2 }}>
+                  Sudah masuk dengan Google & sinkronisasi Drive aktif
                 </div>
               </div>
               <button
                 type="button"
                 className="btn btn--secondary btn--sm"
-                onClick={() => onUpdateSettings({ localProfile: null })}
+                onClick={handleLogoutProfile}
               >
-                <LogOut size={14} /> Ganti
+                <LogOut size={14} /> Keluar
               </button>
             </div>
           </div>
+        ) : isLocalLoggedIn && settings.localProfile ? (
+          <>
+            <div className="card" style={{ background: 'var(--leaf-light)', borderColor: 'var(--leaf)', marginBottom: 12 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: 16 }}>{settings.localProfile.name}</div>
+                  {settings.localProfile.institution && (
+                    <div className="field-hint">{settings.localProfile.institution}</div>
+                  )}
+                  <div className="field-hint" style={{ color: 'var(--leaf-dark)', marginTop: 2 }}>
+                    Akun Lokal Perangkat
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn--secondary btn--sm"
+                  onClick={handleLogoutProfile}
+                >
+                  <LogOut size={14} /> Ganti
+                </button>
+              </div>
+            </div>
+            <button
+              type="button"
+              className="btn btn--primary btn--full"
+              onClick={handleGoogleSignInAndCollect}
+              disabled={busy}
+            >
+              <Globe size={16} /> Hubungkan ke Google Drive
+            </button>
+          </>
+        ) : (
+          <>
+            <form onSubmit={handleSaveLocalProfile} style={{ marginBottom: 12 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                <div className="field-group" style={{ marginBottom: 8 }}>
+                  <label className="field-label">Nama Peneliti</label>
+                  <input
+                    className="input"
+                    required
+                    placeholder="Mis. Hafiz"
+                    value={localNameInput}
+                    onChange={(e) => setLocalNameInput(e.target.value)}
+                  />
+                </div>
+                <div className="field-group" style={{ marginBottom: 8 }}>
+                  <label className="field-label">Kampus / Instansi</label>
+                  <input
+                    className="input"
+                    placeholder="Agroteknologi"
+                    value={localInstInput}
+                    onChange={(e) => setLocalInstInput(e.target.value)}
+                  />
+                </div>
+              </div>
+              <button type="submit" className="btn btn--secondary btn--sm btn--full">
+                Simpan Profil Lokal
+              </button>
+            </form>
+
+            <button
+              type="button"
+              className="btn btn--primary btn--full"
+              onClick={handleGoogleSignInAndCollect}
+              disabled={busy}
+            >
+              <Globe size={16} /> Masuk dengan Google & Pulihkan Data
+            </button>
+          </>
         )}
-
-        <form onSubmit={handleSaveLocalProfile} style={{ marginBottom: 12 }}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-            <div className="field-group" style={{ marginBottom: 8 }}>
-              <label className="field-label">Nama Peneliti</label>
-              <input
-                className="input"
-                placeholder="Mis. Hafiz"
-                value={localNameInput}
-                onChange={(e) => setLocalNameInput(e.target.value)}
-              />
-            </div>
-            <div className="field-group" style={{ marginBottom: 8 }}>
-              <label className="field-label">Kampus / Instansi</label>
-              <input
-                className="input"
-                placeholder="Agroteknologi"
-                value={localInstInput}
-                onChange={(e) => setLocalInstInput(e.target.value)}
-              />
-            </div>
-          </div>
-          <button type="submit" className="btn btn--secondary btn--sm btn--full">
-            Simpan Profil Lokal
-          </button>
-        </form>
-
-        <button
-          type="button"
-          className="btn btn--primary btn--full"
-          onClick={handleGoogleSignInAndCollect}
-          disabled={busy}
-        >
-          <Globe size={16} /> Masuk dengan Google & Pulihkan Data
-        </button>
       </div>
 
       {/* Team Collaboration */}
@@ -313,12 +368,15 @@ export function AkunBackupPage({
           <h2 style={{ margin: 0, fontSize: 17, display: 'flex', alignItems: 'center', gap: 6 }}>
             <Users size={18} color="var(--leaf)" /> Kolaborasi Tim Peneliti
           </h2>
+          {syncSnapshot.pendingCollabCount > 0 && (
+            <span className="badge badge--grain">Menunggu koneksi</span>
+          )}
         </div>
         <p className="field-hint" style={{ marginTop: 0, marginBottom: 10 }}>
-          Undang rekan membantu pengamatan dengan kode proyek, atau masukkan kode penelitian rekan untuk bergabung.
+          Saat bergabung dalam tim, perubahan data otomatis disinkronkan ketika sinyal internet tersedia (jika offline, data tetap aman tersimpan di perangkat dan dikirim otomatis saat online).
         </p>
         <button type="button" className="btn btn--primary btn--full" onClick={onOpenTeamCollab}>
-          <Users size={16} /> Buka Menu Kode Tim & Sinkronisasi
+          <Users size={16} /> Buka Menu Kode Tim
         </button>
       </div>
 
@@ -369,8 +427,13 @@ export function AkunBackupPage({
               checked={settings.driveAutoBackup}
               onChange={(e) => onUpdateSettings({ driveAutoBackup: e.target.checked })}
             />
-            Aktifkan auto-backup berkala ke Google Drive
+            Otomatis backup ke Google Drive saat data berubah (selama sesi aktif)
           </label>
+          {syncSnapshot.needsDriveReauth && settings.driveAutoBackup && (
+            <div className="warning-banner" style={{ marginBottom: 10 }}>
+              Sesi Google Drive sudah kedaluwarsa. Ketuk <strong>Backup ke Drive</strong> untuk memperbarui izin otomatis.
+            </div>
+          )}
           {settings.lastDriveBackupAt && (
             <div className="field-hint" style={{ marginBottom: 8 }}>
               Backup terakhir: {new Date(settings.lastDriveBackupAt).toLocaleString('id-ID')}

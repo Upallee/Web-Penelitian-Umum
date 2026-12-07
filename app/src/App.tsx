@@ -19,6 +19,7 @@ import type {
 } from './types/research';
 import { identifyUserTelemetry, joinCollabRoom, publishParameterTemplate, type CollabRoomSnapshot } from './services/serverApi';
 import { SYSTEM_CONFIG } from './services/appConfig';
+import { autoSyncService, type AutoSyncSnapshot } from './services/autoSyncService';
 import {
   completeGoogleLoginWithToken,
   consumeGoogleOAuthRedirectFromUrl,
@@ -73,6 +74,7 @@ function AppContent() {
 
   const [updateInfo, setUpdateInfo] = useState<UpdateAvailableInfo | null>(null);
   const [updatingApp, setUpdatingApp] = useState(false);
+  const [syncSnapshot, setSyncSnapshot] = useState<AutoSyncSnapshot>(() => autoSyncService.getSnapshot());
   const swUpdateRef = useRef<((reloadPage?: boolean) => Promise<void>) | undefined>(undefined);
 
   const [activeParamId, setActiveParamId] = useState<string | null>(null);
@@ -198,6 +200,17 @@ function AppContent() {
     return () => clearTimeout(timer);
   }, [loadAll, showToast]);
 
+  useEffect(() => {
+    const unsub = autoSyncService.subscribe(setSyncSnapshot);
+    const stopSync = autoSyncService.start(async () => {
+      await loadAll();
+    });
+    return () => {
+      unsub();
+      stopSync();
+    };
+  }, [loadAll]);
+
   const handleUpdateSettings = async (patch: Partial<AppSettings>) => {
     const next = await updateAppSettings(patch);
     setSettings(next);
@@ -235,6 +248,7 @@ function AppContent() {
       activeSurveyor: settings.activeSurveyor || project.surveyors[0] || 'Peneliti',
     });
     await loadAll();
+    void autoSyncService.queueChange(project.id);
     showToast(`Proyek "${project.name}" tersimpan.`, 'success');
   };
 
@@ -304,30 +318,35 @@ function AppContent() {
     }
 
     await loadAll();
+    void autoSyncService.queueChange(activeProject.id);
   };
 
   const handleDeleteParameter = async (paramId: string) => {
     await db.parameters.delete(paramId);
     await db.entries.where('parameterId').equals(paramId).delete();
     await loadAll();
+    if (activeProject) void autoSyncService.queueChange(activeProject.id);
     showToast('Parameter dihapus dari proyek.', 'info');
   };
 
   const handleSaveEntry = async (entry: ObservationEntry) => {
     await db.entries.put(entry);
     await loadAll();
+    void autoSyncService.queueChange(entry.projectId);
     showToast('Data pengamatan tersimpan!', 'success');
   };
 
   const handleDeleteEntry = async (entryId: string) => {
     await db.entries.delete(entryId);
     await loadAll();
+    if (activeProject) void autoSyncService.queueChange(activeProject.id);
     showToast('Entri dihapus.', 'info');
   };
 
   const handleSavePlantStatus = async (record: PlantStatusRecord) => {
     await db.plantStatuses.put(record);
     await loadAll();
+    void autoSyncService.queueChange(record.projectId);
     showToast('Status tanaman diperbarui.', 'success');
   };
 
@@ -460,13 +479,27 @@ function AppContent() {
   return (
     <div className="app-shell">
       <header className="top-bar">
-        <div className="top-bar__brand">
-          <span className="top-bar__eyebrow">AgroNote</span>
-          <h1 className="top-bar__title">
-            {activeParam ? activeParam.name : tabTitles[tab]}
-          </h1>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+          <img
+            src="/logo.png"
+            alt="AgroNote"
+            style={{ width: 32, height: 32, borderRadius: 8, objectFit: 'contain', background: '#fff', border: '1px solid var(--line)', padding: 2, flexShrink: 0 }}
+          />
+          <div className="top-bar__brand">
+            <span className="top-bar__eyebrow">AgroNote</span>
+            <h1 className="top-bar__title">
+              {activeParam ? activeParam.name : tabTitles[tab]}
+            </h1>
+          </div>
         </div>
         <div className="top-bar__actions">
+          {syncSnapshot.status === 'syncing' ? (
+            <span className="badge badge--sky">Sinkron...</span>
+          ) : syncSnapshot.status === 'queued' ? (
+            <span className="badge badge--grain">Antre Offline</span>
+          ) : syncSnapshot.status === 'synced' ? (
+            <span className="badge badge--leaf">Tersinkron ✓</span>
+          ) : null}
           <span className="badge badge--leaf">{activeUserDisplay.split(' ')[0]}</span>
         </div>
       </header>
@@ -500,7 +533,10 @@ function AppContent() {
             labelMode={settings.labelMode}
             activeSurveyor={settings.activeSurveyor || activeProject?.surveyors[0] || ''}
             onSelectProject={(id) => {
-              void handleUpdateSettings({ activeProjectId: id }).then(loadAll);
+              void handleUpdateSettings({ activeProjectId: id }).then(async () => {
+                await loadAll();
+                void autoSyncService.pullProjectIfCollab(id);
+              });
             }}
             onOpenNewProject={() => {
               setEditingProject(null);
@@ -513,6 +549,7 @@ function AppContent() {
               if (!activeProject) return;
               await db.projects.put({ ...activeProject, plantingDate: date, updatedAt: new Date().toISOString() });
               await loadAll();
+              void autoSyncService.queueChange(activeProject.id);
               showToast('Tanggal tanam diperbarui.', 'success');
             }}
             onNavigateInput={() => setTab('input')}
@@ -580,6 +617,7 @@ function AppContent() {
           <AkunBackupPage
             settings={settings}
             projects={projects}
+            syncSnapshot={syncSnapshot}
             onUpdateSettings={handleUpdateSettings}
             onEditProject={(proj) => {
               setEditingProject(proj);
@@ -590,7 +628,6 @@ function AppContent() {
               await loadAll();
             }}
             onOpenTeamCollab={() => setTeamCollabOpen(true)}
-            onOpenOpening={() => void handleUpdateSettings({ hasSeenOpening: false })}
             onNotifyUpdateAvailable={(info) => setUpdateInfo(info)}
           />
         )}
