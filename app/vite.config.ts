@@ -70,7 +70,7 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         cleanupOutdatedCaches: true,
-        navigateFallbackDenylist: [/^\/version\.json/, /^\/api/, /^\/privacy\.html/, /^\/terms\.html/, /^\/oauth-bridge\.html/],
+        navigateFallbackDenylist: [/^\/version\.json/, /^\/api/, /^\/privacy\.html/, /^\/terms\.html/, /^\/oauth-bridge\.html/, /^\/google[a-z0-9]+\.html/],
       },
     }),
     emitVersionJsonPlugin(),

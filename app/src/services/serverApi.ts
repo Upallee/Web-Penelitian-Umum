@@ -1,5 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import { BUILTIN_PARAMETER_TEMPLATES, BUILTIN_RESEARCH_TEMPLATES } from '../data/builtinTemplates';
+import { APP_VERSION } from './appUpdater';
 import type {
   ObservationEntry,
   ParameterDefinition,
@@ -50,7 +51,7 @@ export async function registerAccount(
     body: JSON.stringify({
       ...payload,
       platform: detectPlatform(),
-      appVersion: '1.0.0',
+      appVersion: APP_VERSION,
     }),
   });
 }
@@ -66,7 +67,7 @@ export async function loginAccount(
     body: JSON.stringify({
       ...payload,
       platform: detectPlatform(),
-      appVersion: '1.0.0',
+      appVersion: APP_VERSION,
     }),
   });
 }
@@ -90,7 +91,7 @@ export async function identifyUserTelemetry(
       body: JSON.stringify({
         ...payload,
         platform: detectPlatform(),
-        appVersion: '1.0.0',
+        appVersion: APP_VERSION,
       }),
     });
   } catch {
