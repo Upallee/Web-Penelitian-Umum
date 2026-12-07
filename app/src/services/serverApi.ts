@@ -130,7 +130,7 @@ export async function fetchParameterTemplates(
       item.description.toLowerCase().includes(q) ||
       item.commodity.toLowerCase().includes(q);
     return matchCat && matchQ;
-  });
+  }).sort((a, b) => b.usageCount - a.usageCount);
   return { items: filtered, fromServer: false };
 }
 

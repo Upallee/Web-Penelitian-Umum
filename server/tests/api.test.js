@@ -104,6 +104,35 @@ describe('AgroNote Server API', () => {
     const searchData = await searchRes.json();
     assert.equal(searchData.items.length, 1);
     assert.equal(searchData.items[0].commodity, 'Cabai Rawit');
+
+    // Near-duplicate with parenthetical unit & unit alias should merge, not create a new row
+    const dupRes = await fetch(`${baseUrl}/api/templates/parameters`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Diameter Batang (mm)',
+        category: 'pertumbuhan',
+        commodity: 'Tomat',
+        schema: {
+          key: 'diameter_batang',
+          name: 'Diameter Batang (mm)',
+          category: 'pertumbuhan',
+          scope: 'per_sampel',
+          inputType: 'number',
+          unit: 'mm',
+          step: 0.5,
+          subSampleCount: 1,
+          scheduleMode: 'hst',
+          hstSchedule: [14, 21],
+          allowPhoto: false,
+          allowNote: true,
+        },
+      }),
+    });
+    assert.equal(dupRes.status, 200);
+    const dupData = await dupRes.json();
+    assert.equal(dupData.duplicated, true);
+    assert.equal(dupData.usageCount, 2);
   });
 
   it('creates a collaboration room, allows teammate join by code, and merges entries', async () => {

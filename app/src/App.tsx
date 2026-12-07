@@ -274,6 +274,13 @@ function AppContent() {
   ) => {
     if (!activeProject) return;
     const now = new Date().toISOString();
+    const isEditingExisting = Boolean(editingParam);
+    const isSameCoreAsCloned =
+      Boolean(templateId) &&
+      Boolean(clonedSchema) &&
+      schema.name.trim().toLowerCase() === clonedSchema!.name.trim().toLowerCase() &&
+      schema.inputType === clonedSchema!.inputType &&
+      (schema.unit || '').trim().toLowerCase() === (clonedSchema!.unit || '').trim().toLowerCase();
 
     if (editingParam) {
       const updated: ParameterDefinition = {
@@ -298,7 +305,8 @@ function AppContent() {
       showToast(`Parameter "${created.name}" ditambahkan.`, 'success');
     }
 
-    if (shareToServer) {
+    const shouldPublishToBank = shareToServer && !isEditingExisting && !isSameCoreAsCloned;
+    if (shouldPublishToBank) {
       const res = await publishParameterTemplate(
         settings.serverUrl,
         settings.session?.token || null,
@@ -316,7 +324,7 @@ function AppContent() {
         }
       );
       if (res.ok) {
-        showToast('Parameter ikut tersimpan ke Bank Template Server!', 'info');
+        showToast('Parameter baru tersimpan ke Bank Template!', 'info');
       }
     }
 

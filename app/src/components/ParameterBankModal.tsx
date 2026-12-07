@@ -135,8 +135,8 @@ export function ParameterBankModal({
                       {item.commodity} • {item.schema.scope === 'per_sampel' ? 'Per Sampel' : item.schema.scope === 'per_petak' ? 'Per Petak' : 'Global'} • {item.schema.unit || '-'}
                     </div>
                   </div>
-                  <span className={`badge ${item.isOfficial ? 'badge--leaf' : 'badge--sky'}`}>
-                    {item.isOfficial ? 'Resmi' : item.authorName} • {item.usageCount}×
+                  <span className="badge badge--leaf">
+                    {item.usageCount}× dipakai
                   </span>
                 </div>
                 {item.description && (

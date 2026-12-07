@@ -11,12 +11,41 @@ import {
   verifyPassword,
 } from './auth.js';
 
+function normalizeUnitText(unit) {
+  const u = String(unit || '').trim().toLowerCase();
+  const unitAliases = {
+    gram: 'g',
+    gr: 'g',
+    cm2: 'cm²',
+    'cm^2': 'cm²',
+    us: 'µs/cm',
+    'us/cm': 'µs/cm',
+    'µs': 'µs/cm',
+    persen: '%',
+    pct: '%',
+    celcius: '°c',
+    celsius: '°c',
+    c: '°c',
+  };
+  return unitAliases[u] || u;
+}
+
+function normalizeParamName(name) {
+  return String(name || '')
+    .trim()
+    .toLowerCase()
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function computeFingerprint(name, schema) {
   const normalized = JSON.stringify({
-    name: (name || '').trim().toLowerCase(),
+    name: normalizeParamName(name),
     scope: schema.scope || 'per_sampel',
     inputType: schema.inputType || 'number',
-    unit: (schema.unit || '').trim().toLowerCase(),
+    unit: normalizeUnitText(schema.unit),
     subSampleCount: schema.subSampleCount || 1,
     metrics: (schema.metrics || []).map((m) => m.key),
     categories: (schema.categories || []).map((c) => c.key),
@@ -206,7 +235,7 @@ export async function createApp({ dbUrl, authToken } = {}) {
       `SELECT id, name, category, commodity, description, schema_json, author_name, is_official, usage_count, created_at
        FROM parameter_templates
        ${whereSql}
-       ORDER BY is_official DESC, usage_count DESC, created_at DESC
+       ORDER BY usage_count DESC, created_at DESC
        LIMIT 150`,
       params
     );
@@ -312,7 +341,7 @@ export async function createApp({ dbUrl, authToken } = {}) {
     const rows = await db.all(
       `SELECT id, name, commodity, design_type, description, config_json, parameters_json, author_name, is_official, usage_count, created_at
        FROM research_templates
-       ORDER BY is_official DESC, usage_count DESC, created_at DESC
+       ORDER BY usage_count DESC, created_at DESC
        LIMIT 100`
     );
 
