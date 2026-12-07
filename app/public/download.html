@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Download AgroNote — Aplikasi Penelitian Agroteknologi</title>
+  <link rel="icon" type="image/png" href="/logo.png" />
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; background: #F3F4EE; color: #23281F; margin: 0; padding: 24px 16px; line-height: 1.55; }
+    .wrap { max-width: 480px; margin: 24px auto; background: #fff; border: 1px solid #DCDFD3; border-radius: 16px; padding: 24px 20px; box-shadow: 0 4px 16px rgba(35,40,31,0.08); text-align: center; }
+    .logo { width: 72px; height: 72px; border-radius: 18px; background: #F3F4EE; border: 1px solid #DCDFD3; padding: 6px; object-fit: contain; }
+    h1 { margin: 12px 0 4px; font-size: 22px; color: #2C4A2E; }
+    p { margin: 0 0 16px; color: #5C6355; font-size: 14px; }
+    .btn { display: block; width: 100%; box-sizing: border-box; padding: 13px 16px; border-radius: 10px; font-weight: 700; font-size: 15px; text-decoration: none; margin-bottom: 10px; }
+    .btn-primary { background: #3F7D4A; color: #fff; }
+    .btn-secondary { background: #F3F4EE; color: #23281F; border: 1px solid #B8BCAD; }
+    .info { text-align: left; background: #F9FAF6; border: 1px solid #DCDFD3; border-radius: 10px; padding: 12px 14px; font-size: 13px; color: #5C6355; margin-top: 14px; }
+    .info strong { color: #23281F; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <img src="/logo.png" alt="Logo AgroNote" class="logo" />
+    <h1>AgroNote</h1>
+    <p>Aplikasi pencatatan penelitian agroteknologi lapangan (Android APK &amp; Web/iPhone).</p>
+
+    <a id="apk-btn" class="btn btn-primary" href="https://github.com/Upallee/Web-Penelitian-Umum/releases/latest">
+      Memuat link download APK terbaru...
+    </a>
+    <a class="btn btn-secondary" href="/">
+      Buka Versi Web / iPhone (PWA)
+    </a>
+
+    <div id="status" style="font-size:12px;color:#5C6355;margin-top:6px;"></div>
+
+    <div class="info">
+      <strong>Cara Pasang:</strong>
+      <ul style="margin:6px 0 0;padding-left:18px;">
+        <li><strong>Android:</strong> Ketuk tombol hijau di atas untuk mengunduh file <code>.apk</code>, lalu buka file tersebut untuk meng-install.</li>
+        <li><strong>iPhone (iOS):</strong> Ketuk <em>Buka Versi Web / iPhone</em> di Safari, lalu tekan ikon <strong>Bagikan (Share) → Tambah ke Layar Utama</strong>.</li>
+      </ul>
+    </div>
+  </div>
+
+  <script>
+    (async function () {
+      var btn = document.getElementById('apk-btn');
+      var status = document.getElementById('status');
+      try {
+        var res = await fetch('https://api.github.com/repos/Upallee/Web-Penelitian-Umum/releases/latest');
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        var data = await res.json();
+        var apk = (data.assets || []).find(function (a) {
+          return a.name && a.name.toLowerCase().endsWith('.apk');
+        });
+        if (apk && apk.browser_download_url) {
+          btn.href = apk.browser_download_url;
+          btn.textContent = 'Download APK Android (' + (data.tag_name || 'Terbaru') + ')';
+          status.textContent = 'Unduhan akan dimulai otomatis...';
+          window.location.href = apk.browser_download_url;
+        } else {
+          btn.textContent = 'Buka Halaman Download (' + (data.tag_name || 'Terbaru') + ')';
+        }
+      } catch (e) {
+        btn.textContent = 'Download APK Android (Terbaru)';
+      }
+    })();
+  </script>
+</body>
+</html>
