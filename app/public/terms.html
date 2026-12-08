@@ -3,41 +3,127 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ketentuan Layanan — AgroNote</title>
+  <title>Ketentuan Layanan (Terms of Service) — AgroNote</title>
   <style>
-    body { font-family: system-ui, -apple-system, sans-serif; background: #F3F4EE; color: #23281F; margin: 0; padding: 24px 16px; line-height: 1.65; }
-    .wrap { max-width: 720px; margin: 0 auto; background: #fff; border: 1px solid #DCDFD3; border-radius: 12px; padding: 24px; }
-    h1 { margin-top: 0; color: #2C4A2E; font-size: 24px; }
-    h2 { font-size: 17px; margin-top: 22px; color: #3F7D4A; }
-    a { color: #3F7D4A; }
+    :root { color-scheme: light; }
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #F3F4EE;
+      color: #23281F;
+      margin: 0;
+      padding: 24px 16px 48px;
+      line-height: 1.7;
+    }
+    .wrap {
+      max-width: 780px;
+      margin: 0 auto;
+      background: #FFFFFF;
+      border: 1px solid #DCDFD3;
+      border-radius: 14px;
+      padding: 28px 24px;
+      box-shadow: 0 2px 10px rgba(35, 40, 31, 0.04);
+    }
+    h1 { margin: 0 0 6px; color: #2C4A2E; font-size: 26px; line-height: 1.25; }
+    .meta { color: #5C6454; font-size: 14px; margin: 0 0 18px; }
+    h2 {
+      font-size: 18px;
+      margin: 26px 0 8px;
+      color: #2C4A2E;
+      border-bottom: 1px solid #E8EBE0;
+      padding-bottom: 6px;
+    }
+    p, li { font-size: 15px; }
+    ul { padding-left: 20px; margin: 8px 0 12px; }
+    li { margin-bottom: 6px; }
+    code {
+      background: #F3F4EE;
+      border: 1px solid #E1E4D8;
+      border-radius: 5px;
+      padding: 1px 6px;
+      font-size: 13px;
+    }
+    a { color: #3F7D4A; font-weight: 500; }
+    .nav-links {
+      margin-top: 28px;
+      padding-top: 16px;
+      border-top: 1px solid #E8EBE0;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      font-size: 14px;
+    }
   </style>
 </head>
 <body>
   <div class="wrap">
     <h1>Ketentuan Layanan (Terms of Service) — AgroNote</h1>
-    <p><em>Terakhir diperbarui: 7 Desember 2026</em></p>
-
-    <h2>1. Penggunaan Aplikasi</h2>
-    <p>
-      AgroNote disediakan sebagai alat bantu pencatatan dan tabulasi data penelitian agroteknologi untuk peneliti, mahasiswa, dan praktisi lapangan. Anda bebas menggunakan aplikasi ini untuk berbagai jenis komoditas dan rancangan percobaan.
+    <p class="meta">
+      <strong>Tanggal Berlaku:</strong> 8 Desember 2026 &nbsp;|&nbsp;
+      <strong>Aplikasi:</strong> AgroNote (Web/PWA &amp; Android) &nbsp;|&nbsp;
+      <strong>URL Resmi:</strong> <a href="https://agronote-id.netlify.app/">https://agronote-id.netlify.app/</a>
     </p>
 
-    <h2>2. Tanggung Jawab Data &amp; Backup</h2>
     <p>
-      Karena data penelitian disimpan di perangkat masing-masing pengguna, Anda bertanggung jawab untuk melakukan pencadangan (backup) secara berkala melalui fitur Ekspor Backup JSON atau Backup ke Google Drive pribadi Anda sebelum menghapus cache browser atau mengganti perangkat.
+      Dengan mengakses atau menggunakan aplikasi <strong>AgroNote</strong> (baik melalui situs web/PWA di <code>https://agronote-id.netlify.app/</code> maupun aplikasi Android <code>id.agronote.app</code>), Anda menyetujui Ketentuan Layanan ini. Jika Anda tidak menyetujui ketentuan berikut, harap tidak menggunakan layanan ini.
     </p>
 
-    <h2>3. Template Parameter Komunitas</h2>
+    <h2>1. Ruang Lingkup Layanan</h2>
     <p>
-      Parameter pengamatan yang dibagikan ke Bank Template bersifat terbuka untuk digunakan dan disesuaikan oleh peneliti lain tanpa menyertakan data hasil pengamatan pribadi Anda.
+      AgroNote adalah alat bantu pencatatan, pengelolaan denah petak, dan tabulasi/rekapitulasi data penelitian agroteknologi (termasuk rancangan acak kelompok lengkap/RAKL 1 faktor maupun 2 faktor faktorial) bagi peneliti, mahasiswa, dosen, dan praktisi lapangan.
     </p>
 
-    <h2>4. Batasan Layanan</h2>
+    <h2>2. Akun Pengguna &amp; Autentikasi</h2>
+    <ul>
+      <li>Anda dapat masuk menggunakan akun lokal atau akun Google (melalui Google OAuth 2.0).</li>
+      <li>Anda bertanggung jawab menjaga kerahasiaan kredensial akun lokal maupun kode ruang kolaborasi tim (<code>AGRO-XXXX</code>) yang Anda bagikan kepada rekan peneliti.</li>
+      <li>Penggunaan Google Sign-In dan Google Drive Backup tunduk pula pada Ketentuan Layanan serta Kebijakan Privasi Google.</li>
+    </ul>
+
+    <h2>3. Kepemilikan Data &amp; Tanggung Jawab Backup</h2>
+    <ul>
+      <li><strong>Kepemilikan Penuh:</strong> Seluruh data proyek penelitian, catatan lapangan, foto, dan hasil ekspor Excel (<code>.xlsx</code>) yang Anda buat adalah <strong>sepenuhnya milik Anda</strong>.</li>
+      <li><strong>Tanggung Jawab Pencadangan:</strong> Karena penyimpanan utama AgroNote bersifat lokal di perangkat (IndexedDB), Anda bertanggung jawab melakukan pencadangan data secara berkala melalui fitur <strong>Ekspor Backup JSON</strong> atau <strong>Backup ke Google Drive</strong> pribadi Anda sebelum menghapus cache browser, mengganti perangkat, atau mencopot pemasangan aplikasi.</li>
+    </ul>
+
+    <h2>4. Kolaborasi Tim &amp; Bank Template Komunitas</h2>
+    <ul>
+      <li><strong>Kolaborasi Tim:</strong> Siapa pun yang memiliki kode tim (<code>AGRO-XXXX</code>) dapat bergabung dan menyinkronkan data proyek dalam ruang tim tersebut. Pastikan Anda hanya membagikan kode tim kepada anggota tim penelitian yang berwenang.</li>
+      <li><strong>Bank Template Komunitas:</strong> Parameter pengamatan baru yang dibuat dapat tersimpan ke Bank Template Komunitas sebagai struktur template (tanpa data hasil ukur penelitian pribadi Anda) agar dapat dipakai ulang dan dinilai penggunaannya oleh komunitas peneliti lain.</li>
+    </ul>
+
+    <h2>5. Penggunaan yang Dilarang</h2>
+    <p>Dalam menggunakan AgroNote, Anda dilarang untuk:</p>
+    <ul>
+      <li>Mengirimkan konten yang melanggar hukum, spam, atau data berbahaya ke server kolaborasi maupun Bank Template.</li>
+      <li>Melakukan upaya peretasan, eksploitasi, pemindaian kerentanan tanpa izin, atau membebani server AgroNote secara tidak wajar (DDoS/scraping otomatis).</li>
+      <li>Menyalahgunakan fitur aplikasi untuk aktivitas yang melanggar peraturan perundang-undangan yang berlaku.</li>
+    </ul>
+
+    <h2>6. Layanan Pihak Ketiga &amp; Ketersediaan Layanan</h2>
+    <ul>
+      <li>Fitur daring tertentu bergantung pada layanan pihak ketiga (seperti Google OAuth/Drive API, penyedia hosting server, dan GitHub Releases untuk distribusi APK).</li>
+      <li>Aplikasi disediakan sebagaimana adanya (<em>"as is"</em>) dan sebagaimana tersedia (<em>"as available"</em>) tanpa jaminan bebas gangguan 100% atau ketersediaan server tanpa henti.</li>
+    </ul>
+
+    <h2>7. Batasan Tanggung Jawab</h2>
     <p>
-      Aplikasi disediakan apa adanya (<em>as is</em>) tanpa jaminan ketersediaan server terus-menerus. Pengembang dapat memperbarui fitur atau struktur aplikasi dari waktu ke waktu.
+      Pengembang AgroNote berupaya menjaga keakuratan kalkulasi rekapitulasi dan stabilitas aplikasi sebaik mungkin. Namun, peneliti tetap bertanggung jawab memverifikasi kembali hasil tabulasi data penelitian sebelum digunakan dalam publikasi ilmiah, skripsi/tesis, atau keputusan lapangan. Pengembang tidak bertanggung jawab atas kehilangan data akibat kegagalan perangkat keras, penghapusan cache browser oleh pengguna, atau gangguan layanan pihak ketiga.
     </p>
 
-    <p><a href="/">← Kembali ke Aplikasi AgroNote</a></p>
+    <h2>8. Pembaruan Ketentuan &amp; Kontak</h2>
+    <p>
+      Kami dapat memperbarui Ketentuan Layanan ini sewaktu-waktu. Versi terbaru akan selalu tersedia di halaman ini. Jika ada pertanyaan mengenai layanan atau ketentuan ini, silakan hubungi pengembang melalui:
+    </p>
+    <ul>
+      <li><strong>Email:</strong> <a href="mailto:hafizhnaufal85@gmail.com">hafizhnaufal85@gmail.com</a></li>
+      <li><strong>Repositori Resmi:</strong> <a href="https://github.com/Upallee/Web-Penelitian-Umum" target="_blank" rel="noopener">https://github.com/Upallee/Web-Penelitian-Umum</a></li>
+      <li><strong>Kebijakan Privasi:</strong> <a href="/privacy.html">https://agronote-id.netlify.app/privacy.html</a></li>
+    </ul>
+
+    <div class="nav-links">
+      <a href="/privacy.html">Baca Kebijakan Privasi (Privacy Policy)</a>
+      <a href="/">← Kembali ke Aplikasi AgroNote</a>
+    </div>
   </div>
 </body>
 </html>

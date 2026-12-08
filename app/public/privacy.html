@@ -3,53 +3,170 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Kebijakan Privasi — AgroNote</title>
+  <title>Kebijakan Privasi (Privacy Policy) — AgroNote</title>
   <style>
-    body { font-family: system-ui, -apple-system, sans-serif; background: #F3F4EE; color: #23281F; margin: 0; padding: 24px 16px; line-height: 1.65; }
-    .wrap { max-width: 720px; margin: 0 auto; background: #fff; border: 1px solid #DCDFD3; border-radius: 12px; padding: 24px; }
-    h1 { margin-top: 0; color: #2C4A2E; font-size: 24px; }
-    h2 { font-size: 17px; margin-top: 22px; color: #3F7D4A; }
-    a { color: #3F7D4A; }
+    :root { color-scheme: light; }
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #F3F4EE;
+      color: #23281F;
+      margin: 0;
+      padding: 24px 16px 48px;
+      line-height: 1.7;
+    }
+    .wrap {
+      max-width: 780px;
+      margin: 0 auto;
+      background: #FFFFFF;
+      border: 1px solid #DCDFD3;
+      border-radius: 14px;
+      padding: 28px 24px;
+      box-shadow: 0 2px 10px rgba(35, 40, 31, 0.04);
+    }
+    h1 { margin: 0 0 6px; color: #2C4A2E; font-size: 26px; line-height: 1.25; }
+    .meta { color: #5C6454; font-size: 14px; margin: 0 0 18px; }
+    h2 {
+      font-size: 18px;
+      margin: 26px 0 8px;
+      color: #2C4A2E;
+      border-bottom: 1px solid #E8EBE0;
+      padding-bottom: 6px;
+    }
+    h3 { font-size: 15px; margin: 16px 0 6px; color: #3F7D4A; }
+    p, li { font-size: 15px; }
+    ul { padding-left: 20px; margin: 8px 0 12px; }
+    li { margin-bottom: 6px; }
+    code {
+      background: #F3F4EE;
+      border: 1px solid #E1E4D8;
+      border-radius: 5px;
+      padding: 1px 6px;
+      font-size: 13px;
+      word-break: break-word;
+    }
+    .box {
+      background: #F8FAF5;
+      border: 1px solid #D5E2CE;
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin: 14px 0;
+    }
+    a { color: #3F7D4A; font-weight: 500; }
+    .nav-links {
+      margin-top: 28px;
+      padding-top: 16px;
+      border-top: 1px solid #E8EBE0;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      font-size: 14px;
+    }
   </style>
 </head>
 <body>
   <div class="wrap">
     <h1>Kebijakan Privasi (Privacy Policy) — AgroNote</h1>
-    <p><em>Terakhir diperbarui: 7 Desember 2026</em></p>
-
-    <p>
-      <strong>AgroNote</strong> adalah aplikasi pencatatan data penelitian agroteknologi lapangan yang mengutamakan privasi dan kepemilikan penuh data oleh peneliti.
+    <p class="meta">
+      <strong>Tanggal Berlaku:</strong> 8 Desember 2026 &nbsp;|&nbsp;
+      <strong>Aplikasi:</strong> AgroNote (Web/PWA &amp; Android) &nbsp;|&nbsp;
+      <strong>URL Resmi:</strong> <a href="https://agronote-id.netlify.app/">https://agronote-id.netlify.app/</a>
     </p>
 
-    <h2>1. Data yang Disimpan di Perangkat Pengguna</h2>
     <p>
-      Seluruh proyek penelitian, denah petak, data pengamatan lapangan, status tanaman, serta foto dokumentasi disimpan secara lokal di perangkat Anda (IndexedDB). Pengembang tidak mengumpulkan, menjual, atau menyimpan data hasil pengamatan penelitian Anda di server pengembang.
+      Kebijakan Privasi ini menjelaskan bagaimana <strong>AgroNote</strong> ("Aplikasi", "Kami") mengumpulkan, menggunakan, menyimpan, dan melindungi informasi Anda saat Anda menggunakan aplikasi web/PWA di <code>https://agronote-id.netlify.app/</code> maupun aplikasi Android (<code>id.agronote.app</code>). AgroNote dirancang dengan pendekatan <em>offline-first</em> yang mengutamakan privasi dan kepemilikan penuh data penelitian oleh peneliti.
     </p>
 
-    <h2>2. Penggunaan Google Sign-In & Google Drive API</h2>
-    <p>
-      Jika Anda memilih fitur <strong>Masuk dengan Google</strong> dan <strong>Backup ke Google Drive</strong>, aplikasi meminta izin terbatas berikut:
-    </p>
+    <h2>1. Identitas Pengembang &amp; Kontak</h2>
     <ul>
-      <li><code>userinfo.profile</code> &amp; <code>userinfo.email</code>: untuk menampilkan nama dan email profil Anda di dalam aplikasi serta mencatat jumlah pengguna aktif.</li>
-      <li><code>drive.file</code>: hanya digunakan untuk membuat, membaca, dan memperbarui file backup penelitian Anda sendiri (<code>AgroNote_AutoBackup.json</code>) di Google Drive pribadi Anda. Aplikasi tidak mengakses atau membaca file lain di Google Drive Anda.</li>
+      <li><strong>Nama Aplikasi:</strong> AgroNote</li>
+      <li><strong>Pengembang:</strong> Naufal Hafizh (Upallee)</li>
+      <li><strong>Email Kontak:</strong> <a href="mailto:hafizhnaufal85@gmail.com">hafizhnaufal85@gmail.com</a></li>
+      <li><strong>Repositori Resmi:</strong> <a href="https://github.com/Upallee/Web-Penelitian-Umum" target="_blank" rel="noopener">https://github.com/Upallee/Web-Penelitian-Umum</a></li>
     </ul>
 
-    <h2>3. Data pada Server Pengembang</h2>
+    <h2>2. Data yang Disimpan Secara Lokal di Perangkat Anda</h2>
     <p>
-      Jika Anda menggunakan fitur daring, server pengembang hanya menyimpan:
+      Secara default, seluruh data inti penelitian Anda disimpan <strong>secara lokal di perangkat Anda</strong> menggunakan IndexedDB browser/WebView dan tidak dikirimkan ke server pengembang:
     </p>
     <ul>
-      <li>Informasi dasar akun/profil (nama, email/ID lokal, instansi, platform perangkat) untuk statistik jumlah pengguna.</li>
-      <li>Definisi struktur parameter pengamatan (tanpa data hasil ukur penelitian) apabila Anda memilih membagikan parameter ke Bank Template Komunitas.</li>
-      <li>Data sinkronisasi sementara ketika Anda secara sadar menggunakan fitur Kode Tim Kolaborasi bersama rekan peneliti Anda.</li>
+      <li><strong>Proyek Penelitian:</strong> judul penelitian, komoditas, faktor perlakuan, ulangan, sampel, denah petak, serta catatan proyek.</li>
+      <li><strong>Parameter Pengamatan:</strong> nama parameter, satuan, tipe input, rentang/step nilai, dan sub-sampel.</li>
+      <li><strong>Data Pengamatan Lapangan &amp; Status Tanaman:</strong> angka hasil ukur, kategori pengamatan, tanggal pengamatan, catatan lapangan, status tanaman (normal/mati/sulam), serta foto dokumentasi yang Anda ambil atau lampirkan.</li>
+      <li><strong>Preferensi Sesi Lokal:</strong> status akun aktif dan token sesi sementara pada penyimpanan browser/aplikasi.</li>
     </ul>
 
-    <h2>4. Hubungi Pengembang</h2>
+    <h2>3. Penggunaan Google Sign-In &amp; Google Drive API (Google User Data)</h2>
     <p>
-      Jika Anda memiliki pertanyaan terkait kebijakan privasi atau penghapusan data akun, silakan hubungi pengembang melalui repository resmi proyek AgroNote.
+      Anda dapat menggunakan fitur opsional <strong>Masuk dengan Google</strong> dan <strong>Backup / Pulihkan Google Drive</strong>. Saat Anda memberikan persetujuan melalui layar izin Google OAuth 2.0, AgroNote hanya meminta <em>scope</em> (cakupan izin) minimum berikut:
     </p>
-    <p><a href="/">← Kembali ke Aplikasi AgroNote</a></p>
+
+    <div class="box">
+      <ul>
+        <li>
+          <code>https://www.googleapis.com/auth/userinfo.profile</code><br />
+          <strong>Tujuan:</strong> Mengambil nama tampilan profil Google Anda untuk ditampilkan pada halaman Akun serta mengidentifikasi pembuat catatan pada sesi kolaborasi tim.
+        </li>
+        <li>
+          <code>https://www.googleapis.com/auth/userinfo.email</code><br />
+          <strong>Tujuan:</strong> Mengambil alamat email Google Anda sebagai identitas akun unik saat Anda masuk dan mencatat statistik pengguna aktif pada server AgroNote.
+        </li>
+        <li>
+          <code>https://www.googleapis.com/auth/drive.file</code><br />
+          <strong>Tujuan:</strong> Mengakses <em>hanya</em> file yang dibuat atau dibuka secara khusus oleh AgroNote di Google Drive pribadi Anda, yaitu file cadangan bernama <code>AgroNote_AutoBackup.json</code> (untuk mengunggah backup otomatis/manual dan memulihkan data penelitian Anda). AgroNote <strong>tidak</strong> dapat melihat, membaca, mengubah, atau menghapus file maupun folder lain di Google Drive Anda.
+        </li>
+      </ul>
+    </div>
+
+    <h3>Kepatuhan Google API Services User Data Policy (Limited Use)</h3>
+    <p>
+      Penggunaan dan transfer informasi yang diterima AgroNote dari Google API mematuhi sepenuhnya
+      <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener">Google API Services User Data Policy</a>,
+      termasuk persyaratan <strong>Limited Use</strong>:
+    </p>
+    <ul>
+      <li>Data Google Anda hanya digunakan untuk menyediakan atau meningkatkan fitur autentikasi akun dan pencadangan/pemulihan pribadi di Google Drive Anda sendiri.</li>
+      <li>Kami <strong>tidak pernah</strong> menjual, menyewakan, atau membagikan data Google maupun data Google Drive Anda kepada pengiklan, pialang data, atau pihak ketiga mana pun.</li>
+      <li>Kami <strong>tidak</strong> menggunakan data Google Anda untuk tujuan periklanan, penargetan iklan, atau pelatihan model AI eksternal.</li>
+      <li>File backup <code>AgroNote_AutoBackup.json</code> disimpan langsung di Google Drive pribadi Anda sendiri dan tidak disalin ke server pengembang.</li>
+    </ul>
+
+    <h2>4. Data yang Diproses oleh Server AgroNote (Fitur Daring Opsional)</h2>
+    <p>
+      Jika Anda terhubung ke internet dan menggunakan fitur akun, Bank Template, atau Kolaborasi Tim, server AgroNote hanya memproses data berikut:
+    </p>
+    <ul>
+      <li><strong>Data Akun &amp; Telemetri Dasar:</strong> nama tampilan, alamat email (atau ID akun lokal), nama instansi (opsional), platform perangkat (<code>web</code> atau <code>android</code>), serta versi aplikasi untuk autentikasi dan statistik jumlah pengguna. Jika Anda mendaftar akun lokal dengan kata sandi, kata sandi disimpan dalam bentuk hash terenkripsi satu arah.</li>
+      <li><strong>Bank Template Komunitas:</strong> definisi struktur parameter atau kerangka penelitian (nama parameter, satuan, tipe input, metrik, dan jumlah penggunaan) <strong>tanpa</strong> menyertakan angka hasil pengukuran atau data pengamatan penelitian Anda.</li>
+      <li><strong>Kolaborasi Tim Peneliti (Kode Tim <code>AGRO-XXXX</code>):</strong> apabila Anda secara sadar membuat atau bergabung ke ruang kolaborasi tim menggunakan kode tim, data proyek yang disinkronkan di ruang tersebut akan disimpan sementara di server agar dapat diakses dan digabungkan oleh rekan satu tim yang memiliki kode tersebut.</li>
+    </ul>
+
+    <h2>5. Pembaruan Aplikasi &amp; Izin Perangkat (Khusus Android)</h2>
+    <ul>
+      <li><strong>Kamera &amp; Penyimpanan:</strong> digunakan hanya apabila Anda mengambil foto dokumentasi pengamatan lapangan atau mengekspor/membagikan file Excel (<code>.xlsx</code>) dan file backup (<code>.json</code>).</li>
+      <li><strong>Pengecekan Versi &amp; Unduhan APK:</strong> aplikasi dapat memeriksa rilis terbaru melalui API publik GitHub (<code>Upallee/Web-Penelitian-Umum</code>) tanpa mengirimkan data penelitian Anda.</li>
+    </ul>
+
+    <h2>6. Retensi, Keamanan, dan Penghapusan Data</h2>
+    <ul>
+      <li><strong>Data Lokal:</strong> tetap berada di perangkat Anda selama Anda tidak menghapus data aplikasi/cache browser atau menghapus proyek di dalam aplikasi.</li>
+      <li><strong>Mencabut Akses Google:</strong> Anda dapat mencabut izin akses AgroNote kapan saja melalui halaman izin akun Google di <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener">https://myaccount.google.com/permissions</a>, serta menghapus file <code>AgroNote_AutoBackup.json</code> langsung dari Google Drive Anda.</li>
+      <li><strong>Permintaan Penghapusan Akun Server:</strong> Anda dapat meminta penghapusan data akun maupun data ruang kolaborasi tim yang tersimpan di server dengan mengirim email ke <a href="mailto:hafizhnaufal85@gmail.com">hafizhnaufal85@gmail.com</a> menggunakan subjek <em>"Permintaan Hapus Data AgroNote"</em>.</li>
+    </ul>
+
+    <h2>7. Privasi Anak</h2>
+    <p>
+      AgroNote ditujukan bagi peneliti, mahasiswa, dosen, dan praktisi pertanian. Kami tidak secara sengaja mengumpulkan informasi pribadi dari anak-anak di bawah usia 13 tahun.
+    </p>
+
+    <h2>8. Perubahan Kebijakan Privasi</h2>
+    <p>
+      Kami dapat memperbarui Kebijakan Privasi ini sewaktu-waktu seiring pengembangan fitur aplikasi. Setiap perubahan akan ditampilkan pada halaman ini dengan tanggal pembaruan terbaru di bagian atas.
+    </p>
+
+    <div class="nav-links">
+      <a href="/terms.html">Baca Ketentuan Layanan (Terms of Service)</a>
+      <a href="/">← Kembali ke Aplikasi AgroNote</a>
+    </div>
   </div>
 </body>
 </html>
