@@ -133,7 +133,13 @@ export function InputPage({
                         type="button"
                         className="btn btn--ghost btn--sm"
                         style={{ color: 'var(--rust)' }}
-                        onClick={() => onDeleteParameter(param.id)}
+                        onClick={() => {
+                          const entryWord = filled > 0 ? `${filled} data pengamatan` : 'parameter ini';
+                          const ok = window.confirm(
+                            `Hapus parameter "${param.name}"?\n\nSeluruh ${entryWord} pada parameter ini akan terhapus permanen.`
+                          );
+                          if (ok) onDeleteParameter(param.id);
+                        }}
                         title="Hapus parameter"
                       >
                         <Trash2 size={15} />

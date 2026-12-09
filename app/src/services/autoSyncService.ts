@@ -1,6 +1,10 @@
 import { db, getAppSettings, updateAppSettings } from '../db/dexieDb';
 import { SYSTEM_CONFIG } from './appConfig';
-import { getCachedGoogleToken, uploadBackupToGoogleDrive } from './googleDriveBackup';
+import {
+  EMPTY_BACKUP_PROTECTED_ERROR,
+  getCachedGoogleToken,
+  uploadBackupToGoogleDrive,
+} from './googleDriveBackup';
 import { syncCollabRoom } from './serverApi';
 
 const QUEUE_KEY = 'agronote_auto_sync_queue_v1';
@@ -226,8 +230,11 @@ class AutoSyncManager {
             const res = await uploadBackupToGoogleDrive(token);
             await updateAppSettings({ lastDriveBackupAt: res.timestamp });
             remainingDrive = false;
-          } catch {
-            // Keep queued to retry automatically
+          } catch (err) {
+            if (err instanceof Error && err.message === EMPTY_BACKUP_PROTECTED_ERROR) {
+              remainingDrive = false;
+            }
+            // Otherwise keep queued to retry automatically
           }
         } else {
           // Token expired; don't interrupt user with popup, mark soft notice

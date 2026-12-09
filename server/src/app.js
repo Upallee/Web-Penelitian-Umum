@@ -442,6 +442,7 @@ export async function createApp({ dbUrl, authToken } = {}) {
       : await db.get('SELECT * FROM collab_rooms WHERE project_id = ?', [project.id]);
 
     if (existingRow) {
+      const mergedParams = mergeByIdAndUpdatedAt(JSON.parse(String(existingRow.parameters_json)), parameters);
       const mergedEntries = mergeByIdAndUpdatedAt(JSON.parse(String(existingRow.entries_json)), entries);
       const mergedStatuses = mergeByIdAndUpdatedAt(JSON.parse(String(existingRow.plant_statuses_json)), plantStatuses);
       const members = JSON.parse(String(existingRow.members_json));
@@ -451,7 +452,7 @@ export async function createApp({ dbUrl, authToken } = {}) {
          WHERE code = ?`,
         [
           JSON.stringify(project),
-          JSON.stringify(parameters),
+          JSON.stringify(mergedParams),
           JSON.stringify(mergedEntries),
           JSON.stringify(mergedStatuses),
           now,

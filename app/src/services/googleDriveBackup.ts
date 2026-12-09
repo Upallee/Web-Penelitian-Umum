@@ -367,10 +367,26 @@ async function findExistingDriveBackupFile(accessToken: string): Promise<string 
   return data.files?.[0]?.id || null;
 }
 
-export async function uploadBackupToGoogleDrive(accessToken: string): Promise<{ fileId: string; timestamp: string }> {
+export const EMPTY_BACKUP_PROTECTED_ERROR =
+  'Data lokal masih kosong (0 proyek & 0 entri). Backup dibatalkan otomatis agar file backup Anda di Google Drive tidak tertimpa data kosong.';
+
+export async function uploadBackupToGoogleDrive(
+  accessToken: string,
+  options?: { allowEmptyOverwrite?: boolean }
+): Promise<{ fileId: string; timestamp: string }> {
   const bundle = await buildBackupBundle();
   const content = JSON.stringify(bundle);
   const existingId = await findExistingDriveBackupFile(accessToken);
+
+  const isLocalEmpty =
+    bundle.projects.length === 0 &&
+    bundle.parameters.length === 0 &&
+    bundle.entries.length === 0 &&
+    bundle.plantStatuses.length === 0;
+
+  if (existingId && isLocalEmpty && !options?.allowEmptyOverwrite) {
+    throw new Error(EMPTY_BACKUP_PROTECTED_ERROR);
+  }
 
   const boundary = 'agronote_drive_boundary_771';
   const metadata = JSON.stringify({

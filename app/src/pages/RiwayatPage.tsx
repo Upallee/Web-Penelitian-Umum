@@ -108,7 +108,16 @@ export function RiwayatPage({
                   <button type="button" className="btn btn--secondary btn--sm" onClick={() => onEditEntry(entry)}>
                     <Pencil size={14} /> Edit
                   </button>
-                  <button type="button" className="btn btn--danger btn--sm" onClick={() => onDeleteEntry(entry.id)}>
+                  <button
+                    type="button"
+                    className="btn btn--danger btn--sm"
+                    onClick={() => {
+                      const ok = window.confirm(
+                        `Hapus catatan pengamatan ${param?.name || entry.parameterKey} pada ${plotText}?`
+                      );
+                      if (ok) void onDeleteEntry(entry.id);
+                    }}
+                  >
                     <Trash2 size={14} /> Hapus
                   </button>
                 </div>

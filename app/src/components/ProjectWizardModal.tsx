@@ -194,10 +194,14 @@ export function ProjectWizardModal({ open, serverUrl, initialProject, onClose, o
     list[idx] = { ...list[idx], ...patch };
     if (which === 1) {
       setFactor1Levels(list);
-      regenerateLayout(designType, list, factor2Levels, replications);
+      if (!initialProject && layoutMode === 'auto') {
+        regenerateLayout(designType, list, factor2Levels, replications);
+      }
     } else {
       setFactor2Levels(list);
-      regenerateLayout(designType, factor1Levels, list, replications);
+      if (!initialProject && layoutMode === 'auto') {
+        regenerateLayout(designType, factor1Levels, list, replications);
+      }
     }
   };
 
@@ -257,6 +261,7 @@ export function ProjectWizardModal({ open, serverUrl, initialProject, onClose, o
           Object.keys(plotLayout).length > 0
             ? plotLayout
             : generateRandomizedLayout({ designType, factor1Levels, factor2Levels, replications }),
+        collabCode: initialProject?.collabCode,
         createdAt: initialProject?.createdAt || now,
         updatedAt: now,
       };

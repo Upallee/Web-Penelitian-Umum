@@ -398,6 +398,7 @@ export function AkunBackupPage({
           style={{ display: 'none' }}
           onChange={(e) => {
             const f = e.target.files?.[0];
+            e.target.value = '';
             if (f) handleLocalImport(f);
           }}
         />
@@ -515,7 +516,13 @@ export function AkunBackupPage({
                     type="button"
                     className="btn btn--ghost btn--sm"
                     style={{ color: 'var(--rust)' }}
-                    onClick={() => onDeleteProject(p.id)}
+                    onClick={() => {
+                      const ok = window.confirm(
+                        `Hapus penelitian "${p.name}"?\n\nSemua parameter, data pengamatan, dan catatan status tanaman di proyek ini akan terhapus permanen dari perangkat.`
+                      );
+                      if (ok) void onDeleteProject(p.id);
+                    }}
+                    title="Hapus proyek"
                   >
                     <Trash2 size={15} />
                   </button>

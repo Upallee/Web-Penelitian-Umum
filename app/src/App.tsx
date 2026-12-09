@@ -131,6 +131,9 @@ function AppContent() {
 
   useEffect(() => {
     const timer = setTimeout(() => setSplashVisible(false), 850);
+    if (typeof navigator !== 'undefined' && navigator.storage?.persist) {
+      void navigator.storage.persist().catch(() => undefined);
+    }
     const redirectResult = consumeGoogleOAuthRedirectFromUrl();
 
     void loadAll().then(async (cfg) => {
