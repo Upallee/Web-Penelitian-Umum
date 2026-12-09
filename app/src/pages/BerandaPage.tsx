@@ -24,7 +24,6 @@ interface Props {
   onSelectProject: (projectId: string) => void;
   onOpenNewProject: () => void;
   onOpenTeamCollab: () => void;
-  onSelectLabelMode: (mode: 'lahan' | 'skripsi') => void;
   onChangeSurveyor: (name: string) => void;
   onUpdatePlantingDate: (date: string) => Promise<void>;
   onNavigateInput: () => void;
@@ -49,7 +48,6 @@ export function BerandaPage({
   onSelectProject,
   onOpenNewProject,
   onOpenTeamCollab,
-  onSelectLabelMode,
   onChangeSurveyor,
   onUpdatePlantingDate,
   onNavigateInput,
@@ -130,52 +128,39 @@ export function BerandaPage({
     <div className="page-container">
       {/* Project switcher & quick toggles */}
       <div className="card">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, marginBottom: 10 }}>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div className="field-hint">Penelitian Aktif • {activeProject.commodity}</div>
-            <select
-              className="select"
-              style={{ marginTop: 4, fontWeight: 700 }}
-              value={activeProject.id}
-              onChange={(e) => onSelectProject(e.target.value)}
-            >
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>{p.name}</option>
-              ))}
-            </select>
-          </div>
-          <button type="button" className="btn btn--secondary btn--sm" onClick={onOpenNewProject} style={{ marginTop: 20 }}>
-            <Plus size={15} /> Baru
+        <div className="field-hint" style={{ marginBottom: 4 }}>
+          Penelitian Aktif • {activeProject.commodity}
+        </div>
+        <div style={{ display: 'flex', alignItems: 'stretch', gap: 8, marginBottom: 10 }}>
+          <select
+            className="select"
+            style={{ flex: 1, minWidth: 0, fontWeight: 700, height: 42 }}
+            value={activeProject.id}
+            onChange={(e) => onSelectProject(e.target.value)}
+          >
+            {projects.map((p) => (
+              <option key={p.id} value={p.id}>{p.name}</option>
+            ))}
+          </select>
+          <button
+            type="button"
+            className="btn btn--secondary"
+            style={{ minHeight: 42, height: 42, flexShrink: 0 }}
+            onClick={onOpenNewProject}
+          >
+            <Plus size={16} /> Baru
           </button>
         </div>
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', justifyContent: 'space-between' }}>
-          <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-            <button
-              type="button"
-              className={`chip ${labelMode === 'lahan' ? 'chip--active' : ''}`}
-              style={{ minHeight: 30, padding: '3px 10px', fontSize: 12 }}
-              onClick={() => onSelectLabelMode('lahan')}
-            >
-              Lahan
-            </button>
-            <button
-              type="button"
-              className={`chip ${labelMode === 'skripsi' ? 'chip--active' : ''}`}
-              style={{ minHeight: 30, padding: '3px 10px', fontSize: 12 }}
-              onClick={() => onSelectLabelMode('skripsi')}
-            >
-              Skripsi
-            </button>
-            <button
-              type="button"
-              className="btn btn--secondary btn--sm"
-              style={{ minHeight: 30, padding: '3px 9px', fontSize: 12 }}
-              onClick={() => setKamusOpen(true)}
-            >
-              <BookOpen size={13} /> Kamus
-            </button>
-          </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', justifyContent: 'space-between' }}>
+          <button
+            type="button"
+            className="btn btn--secondary btn--sm"
+            style={{ minHeight: 30, padding: '3px 10px', fontSize: 12 }}
+            onClick={() => setKamusOpen(true)}
+          >
+            <BookOpen size={13} /> Kamus
+          </button>
 
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             <button

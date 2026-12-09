@@ -554,7 +554,6 @@ function AppContent() {
               setProjectWizardOpen(true);
             }}
             onOpenTeamCollab={() => setTeamCollabOpen(true)}
-            onSelectLabelMode={(mode) => void handleUpdateSettings({ labelMode: mode })}
             onChangeSurveyor={(name) => void handleUpdateSettings({ activeSurveyor: name })}
             onUpdatePlantingDate={async (date) => {
               if (!activeProject) return;

@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "installCommand": "cd app && npm install",
+  "buildCommand": "cd app && npm run build",
+  "outputDirectory": "app/dist",
+  "rewrites": [
+    {
+      "source": "/((?!assets/|privacy\\.html|terms\\.html|download\\.html|oauth-bridge\\.html|version\\.json|manifest\\.webmanifest|sw\\.js|workbox-.*|.*\\.(?:png|jpg|jpeg|svg|ico|html|js|css|json|txt|woff2)).*)",
+      "destination": "/index.html"
+    }
+  ]
+}

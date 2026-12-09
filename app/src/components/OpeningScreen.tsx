@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { AlertTriangle, CheckCircle2, Download, Globe, ShieldAlert, UserPlus, Users, X } from 'lucide-react';
-import { APP_VERSION, fetchLatestGithubRelease, normalizeGithubRepo } from '../services/appUpdater';
+import { APP_VERSION } from '../services/appUpdater';
 import { SYSTEM_CONFIG } from '../services/appConfig';
 import { OAUTH_REDIRECT_STARTED } from '../services/googleDriveBackup';
 
@@ -29,19 +29,11 @@ export function OpeningScreen({
   const [joinName, setJoinName] = useState('');
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
-  const [apkUrl, setApkUrl] = useState<string | null>(null);
   const [consentModal, setConsentModal] = useState<'local' | 'google' | null>(null);
   const [consentChecked, setConsentChecked] = useState(false);
 
   const effectiveClientId = (defaultGoogleClientId || SYSTEM_CONFIG.googleClientId).trim();
-  const effectiveRepo = normalizeGithubRepo(githubRepo || SYSTEM_CONFIG.githubRepo);
-
-  useEffect(() => {
-    if (!effectiveRepo || Capacitor.isNativePlatform()) return;
-    fetchLatestGithubRelease(effectiveRepo).then((rel) => {
-      if (rel) setApkUrl(rel.apkUrl || rel.releaseUrl);
-    });
-  }, [effectiveRepo]);
+  void githubRepo;
 
   if (showSplashOnly) {
     return (
@@ -163,7 +155,7 @@ export function OpeningScreen({
           </div>
         </div>
 
-        <div className="chip-row" style={{ marginBottom: 14 }}>
+        <div className="chip-row" style={{ marginBottom: 14, justifyContent: 'center' }}>
           <button
             type="button"
             className={`chip ${mode === 'local' ? 'chip--active' : ''}`}
@@ -280,21 +272,19 @@ export function OpeningScreen({
           </form>
         )}
 
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 14, gap: 8, flexWrap: 'wrap' }}>
-          {apkUrl && !Capacitor.isNativePlatform() ? (
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: 16, gap: 10, textAlign: 'center' }}>
+          {!Capacitor.isNativePlatform() ? (
             <a
-              href={apkUrl}
-              target="_blank"
-              rel="noreferrer"
+              href="/download.html"
               className="btn btn--secondary btn--sm"
               style={{ textDecoration: 'none' }}
             >
-              <Download size={14} /> Download APK Android
+              <Download size={14} /> Install App
             </a>
           ) : (
             <span className="field-hint mono">v{APP_VERSION}</span>
           )}
-          <div className="field-hint" style={{ display: 'flex', gap: 10 }}>
+          <div className="field-hint" style={{ display: 'flex', justifyContent: 'center', gap: 14, flexWrap: 'wrap' }}>
             <a href="/privacy.html" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--leaf-dark)' }}>
               Privacy Policy
             </a>
