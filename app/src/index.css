@@ -223,12 +223,14 @@ button, input, select, textarea {
   width: 36px;
   height: 36px;
   border-radius: 11px;
-  background: var(--hero-bg);
+  background: #F7F8F3;
+  border: 1px solid rgba(44, 74, 46, 0.18);
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  box-shadow: 0 4px 12px rgba(33, 58, 35, 0.25);
+  box-shadow: 0 3px 10px rgba(24, 32, 26, 0.14);
+  overflow: hidden;
 }
 
 .top-bar__brand {
@@ -628,6 +630,39 @@ button, input, select, textarea {
 .plot-pill:active { transform: scale(0.92); }
 .plot-pill--done { background: var(--leaf-soft); border-color: rgba(63,125,74,0.3); color: var(--leaf); }
 .plot-pill--partial { background: var(--gold-soft); border-color: rgba(184,134,47,0.32); color: var(--gold); }
+
+/* Wizard Denah Columns (side-by-side per replication) */
+.denah-scroll {
+  overflow-x: auto;
+  padding-bottom: 6px;
+}
+.denah-grid {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(110px, 1fr);
+  gap: 8px;
+}
+.denah-rep {
+  background: var(--surface-elevated);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 9px;
+}
+.denah-rep__title {
+  font-size: 12px;
+  font-weight: 800;
+  text-align: center;
+  color: var(--ink-soft);
+  padding-bottom: 7px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+  letter-spacing: 0.04em;
+}
+.denah-plots {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
 
 /* Factor box & Steppers */
 .factor-box {
