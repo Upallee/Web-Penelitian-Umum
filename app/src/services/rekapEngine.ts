@@ -1,7 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import { Directory, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
-import * as XLSX from 'xlsx';
+import type { WorkBook, WorkSheet } from 'xlsx';
 import type {
   ObservationEntry,
   ParameterDefinition,
@@ -245,54 +245,132 @@ export function buildRawPlotTable(
   return { columns, rows };
 }
 
+function sanitizeSheetName(raw: string, used: Set<string>): string {
+  const cleaned = (raw || 'Parameter').replace(/[:\\/?*[\]]/g, '_').trim() || 'Parameter';
+  let candidate = cleaned.slice(0, 31);
+  let idx = 2;
+  while (used.has(candidate.toLowerCase())) {
+    const suffix = `_${idx}`;
+    candidate = `${cleaned.slice(0, 31 - suffix.length)}${suffix}`;
+    idx += 1;
+  }
+  used.add(candidate.toLowerCase());
+  return candidate;
+}
+
 export async function exportProjectToExcel(
   project: ResearchProject,
   parameters: ParameterDefinition[],
   entries: ObservationEntry[],
-  selectedParam: ParameterDefinition | null,
-  selectedSlot: string,
+  _selectedParam: ParameterDefinition | null,
+  _selectedSlot: string,
   labelMode: 'lahan' | 'skripsi'
 ): Promise<void> {
-  const wb = XLSX.utils.book_new();
+  const XLSX = await import('xlsx');
+  const wb: WorkBook = XLSX.utils.book_new();
   const reps = getReplicationLabels(project.replications);
+  const usedSheetNames = new Set<string>();
+  const rekapableParams = parameters.filter((p) => p.scope !== 'global');
 
-  if (selectedParam && selectedParam.scope !== 'global') {
-    const rekap = buildRekapForParameter(project, selectedParam, entries, selectedSlot, labelMode);
-    const allHeader = [
-      project.factor1Name || 'Faktor 1',
-      ...(project.designType === 'RAKL_2F' ? [project.factor2Name || 'Faktor 2'] : []),
-      ...reps,
-      'Jumlah',
-      'Rata-rata',
-    ];
-    const allRows = rekap.allReps.map((r) => [
-      r.f1Label,
-      ...(project.designType === 'RAKL_2F' ? [r.f2Label] : []),
-      ...r.repMeans.map((v) => v ?? ''),
-      r.totalSum ?? '',
-      r.grandMean ?? '',
-    ]);
-    const wsRekap = XLSX.utils.aoa_to_sheet([
-      [`${selectedParam.name} (${formatScheduleLabel(selectedParam, selectedSlot)}) — ${project.name}`],
-      [],
-      allHeader,
-      ...allRows,
-    ]);
-    XLSX.utils.book_append_sheet(wb, wsRekap, 'Rekap_Ulangan');
+  const setCell = (ws: WorkSheet, r: number, c: number, cell: Record<string, unknown>) => {
+    const addr = XLSX.utils.encode_cell({ r, c });
+    ws[addr] = cell;
+  };
 
-    if (rekap.matrix) {
-      const mat = rekap.matrix;
-      const mRows = [
-        [project.factor1Name + ' \\ ' + project.factor2Name, ...mat.colLabels, 'Rata-rata'],
-        ...mat.rowLabels.map((rl, idx) => [
-          rl,
-          ...mat.cells[idx].map((v) => v ?? ''),
-          mat.rowMeans[idx] ?? '',
-        ]),
-        ['Rata-rata', ...mat.colMeans.map((v) => v ?? ''), mat.grandMean ?? ''],
+  for (const param of rekapableParams) {
+    const ws: WorkSheet = {};
+    let maxRow = 0;
+    let maxCol = 0;
+    let blockStartRow = 0;
+    const slots = getScheduleSlotsForParam(param, entries);
+
+    for (const slot of slots) {
+      const rekap = buildRekapForParameter(project, param, entries, slot, labelMode);
+      const slotTitle = `${param.name} (${formatScheduleLabel(param, slot)}) — ${project.name}`;
+      setCell(ws, blockStartRow, 0, { t: 's', v: slotTitle });
+
+      const headerRow = blockStartRow + 2;
+      let colCursor = 0;
+
+      // Table 1: Rekap Semua Ulangan
+      const fCols = project.designType === 'RAKL_2F' ? 2 : 1;
+      const allHeader = [
+        project.factor1Name || 'Faktor 1',
+        ...(project.designType === 'RAKL_2F' ? [project.factor2Name || 'Faktor 2'] : []),
+        ...reps,
+        'Jumlah',
+        'Rata-rata',
       ];
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(mRows), 'Matrix_Interaksi');
+      setCell(ws, headerRow - 1, colCursor, { t: 's', v: 'Rekap Semua Ulangan' });
+      allHeader.forEach((h, i) => setCell(ws, headerRow, colCursor + i, { t: 's', v: h }));
+
+      const repStartCol = colCursor + fCols;
+      const repEndCol = repStartCol + reps.length - 1;
+      const sumCol = repEndCol + 1;
+      const avgCol = repEndCol + 2;
+
+      rekap.allReps.forEach((r, idx) => {
+        const rr = headerRow + 1 + idx;
+        setCell(ws, rr, colCursor, { t: 's', v: r.f1Label });
+        if (project.designType === 'RAKL_2F') {
+          setCell(ws, rr, colCursor + 1, { t: 's', v: r.f2Label });
+        }
+        r.repMeans.forEach((val, rIdx) => {
+          if (val !== null) {
+            setCell(ws, rr, repStartCol + rIdx, { t: 'n', v: val });
+          }
+        });
+        const rangeStart = XLSX.utils.encode_cell({ r: rr, c: repStartCol });
+        const rangeEnd = XLSX.utils.encode_cell({ r: rr, c: repEndCol });
+        setCell(ws, rr, sumCol, { t: 'n', f: `SUM(${rangeStart}:${rangeEnd})`, v: r.totalSum ?? 0 });
+        setCell(ws, rr, avgCol, { t: 'n', f: `AVERAGE(${rangeStart}:${rangeEnd})`, v: r.grandMean ?? 0 });
+        maxRow = Math.max(maxRow, rr);
+      });
+
+      colCursor = avgCol + 3; // 2 empty columns spacing
+
+      // Detail per Replication tables side-by-side
+      const sampleCount = param.scope === 'per_sampel' ? project.samplesPerPlot : 1;
+      const sampleLabels =
+        param.scope === 'per_sampel'
+          ? Array.from({ length: sampleCount }, (_, i) => `S${i + 1}`)
+          : ['Nilai'];
+
+      for (const rep of reps) {
+        const repRows = rekap.byRep[rep] || [];
+        const detHeader = ['Perlakuan', ...sampleLabels, 'Jumlah', 'Rata-rata'];
+        setCell(ws, headerRow - 1, colCursor, { t: 's', v: `Detail ${rep}` });
+        detHeader.forEach((h, i) => setCell(ws, headerRow, colCursor + i, { t: 's', v: h }));
+
+        const sStartCol = colCursor + 1;
+        const sEndCol = sStartCol + sampleLabels.length - 1;
+        const dSumCol = sEndCol + 1;
+        const dAvgCol = sEndCol + 2;
+
+        repRows.forEach((row, idx) => {
+          const rr = headerRow + 1 + idx;
+          setCell(ws, rr, colCursor, { t: 's', v: row.treatmentLabel });
+          row.samples.forEach((val, sIdx) => {
+            if (val !== null) {
+              setCell(ws, rr, sStartCol + sIdx, { t: 'n', v: val });
+            }
+          });
+          const rStart = XLSX.utils.encode_cell({ r: rr, c: sStartCol });
+          const rEnd = XLSX.utils.encode_cell({ r: rr, c: sEndCol });
+          setCell(ws, rr, dSumCol, { t: 'n', f: `SUM(${rStart}:${rEnd})`, v: row.plotSum ?? 0 });
+          setCell(ws, rr, dAvgCol, { t: 'n', f: `AVERAGE(${rStart}:${rEnd})`, v: row.plotMean ?? 0 });
+          maxRow = Math.max(maxRow, rr);
+        });
+
+        maxCol = Math.max(maxCol, dAvgCol);
+        colCursor = dAvgCol + 3; // 2 empty columns spacing
+      }
+
+      blockStartRow = maxRow + 3;
     }
+
+    ws['!ref'] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: maxRow, c: maxCol } });
+    XLSX.utils.book_append_sheet(wb, ws, sanitizeSheetName(param.name, usedSheetNames));
   }
 
   const raw = buildRawPlotTable(project, parameters, entries, labelMode);
@@ -300,7 +378,7 @@ export async function exportProjectToExcel(
     raw.columns.map((c) => c.label),
     ...raw.rows.map((r) => raw.columns.map((c) => r[c.key] ?? '')),
   ];
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rawAoa), 'Data_Mentah_Petak');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rawAoa), sanitizeSheetName('Data_Mentah_Petak', usedSheetNames));
 
   const logRows = entries.map((e) => ({
     Tanggal: e.dateObserved,
@@ -315,7 +393,7 @@ export async function exportProjectToExcel(
     Pencatat: e.surveyor,
     Catatan: e.note,
   }));
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(logRows), 'Log_Detail_Sampel');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(logRows), sanitizeSheetName('Log_Detail_Sampel', usedSheetNames));
 
   const safeTitle = (project.name || 'AgroNote').replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 32);
   const filename = `${safeTitle}_Rekap_${new Date().toISOString().slice(0, 10)}.xlsx`;

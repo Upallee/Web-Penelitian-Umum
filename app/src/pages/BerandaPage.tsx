@@ -238,9 +238,11 @@ export function BerandaPage({
 
       {/* Randomized Plot Layout (Denah Petak) */}
       <div className="card">
-        <div className="section-header">
-          <h3 className="section-title"><MapIcon size={15} /> Denah Petak Lapangan ({totalPlots} Petak)</h3>
-          <span className="field-hint">Ketuk petak untuk input cepat</span>
+        <div style={{ marginBottom: 10 }}>
+          <h3 className="section-title" style={{ marginBottom: 2 }}>
+            <MapIcon size={15} /> DENAH PETAK LAPANGAN
+          </h3>
+          <div className="field-hint">Ketuk petak untuk input cepat</div>
         </div>
         <div className="denah-scroll">
           <div className="denah-grid">

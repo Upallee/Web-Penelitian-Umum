@@ -27,6 +27,7 @@ export async function createDatabase({
     CREATE TABLE IF NOT EXISTS users (
       id TEXT PRIMARY KEY,
       email TEXT NOT NULL UNIQUE,
+      username TEXT,
       name TEXT NOT NULL,
       institution TEXT DEFAULT '',
       password_hash TEXT NOT NULL,
@@ -97,6 +98,16 @@ export async function createDatabase({
     await client.execute(`ALTER TABLE users ADD COLUMN auth_provider TEXT NOT NULL DEFAULT 'server'`);
   } catch {
     // Column already exists
+  }
+  try {
+    await client.execute(`ALTER TABLE users ADD COLUMN username TEXT`);
+  } catch {
+    // Column already exists
+  }
+  try {
+    await client.execute(`CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username ON users(LOWER(username)) WHERE username IS NOT NULL AND username != ''`);
+  } catch {
+    // Index already exists or unsupported partial index
   }
 
   return {

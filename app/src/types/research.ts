@@ -167,6 +167,7 @@ export interface UserSession {
   user: {
     id: string;
     email: string;
+    username?: string;
     name: string;
     institution?: string;
     role: string;
@@ -175,6 +176,7 @@ export interface UserSession {
 
 export interface LocalProfile {
   name: string;
+  username?: string;
   institution?: string;
   email?: string;
   authProvider: 'local' | 'google' | 'server';
@@ -194,4 +196,5 @@ export interface AppSettings {
   hasSeenOpening: boolean;
   localProfile: LocalProfile | null;
   session: UserSession | null;
+  theme?: 'light' | 'dark';
 }

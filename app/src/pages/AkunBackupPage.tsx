@@ -19,6 +19,7 @@ import {
 import type { AppSettings, ResearchProject } from '../types/research';
 import { identifyUserTelemetry } from '../services/serverApi';
 import { SYSTEM_CONFIG } from '../services/appConfig';
+import { persistGoogleSessionAndTelemetry } from '../services/authSessionHelper';
 import { autoSyncService, type AutoSyncSnapshot } from '../services/autoSyncService';
 import {
   clearCachedGoogleToken,
@@ -40,6 +41,7 @@ import {
   type UpdateAvailableInfo,
 } from '../services/appUpdater';
 import { useToast } from '../components/Toast';
+import { ConfirmModal } from '../components/ConfirmModal';
 
 interface Props {
   settings: AppSettings;
@@ -73,6 +75,7 @@ export function AkunBackupPage({
   const [githubRepoInput, setGithubRepoInput] = useState(settings.githubRepo || SYSTEM_CONFIG.githubRepo);
   const [clientIdInput, setClientIdInput] = useState(settings.googleClientId || SYSTEM_CONFIG.googleClientId);
   const [busy, setBusy] = useState(false);
+  const [confirmProject, setConfirmProject] = useState<{ id: string; name: string } | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -81,7 +84,8 @@ export function AkunBackupPage({
   const effectiveRepo = normalizeGithubRepo(settings.githubRepo || SYSTEM_CONFIG.githubRepo);
 
   const isGoogleLoggedIn = settings.localProfile?.authProvider === 'google';
-  const isLocalLoggedIn = settings.localProfile?.authProvider === 'local';
+  const isAccountLoggedIn =
+    settings.localProfile?.authProvider === 'local' || settings.localProfile?.authProvider === 'server';
 
   const handleSaveLocalProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -114,23 +118,7 @@ export function AkunBackupPage({
     setBusy(true);
     try {
       const res = await signInWithGoogleAndCollectSave(effectiveClientId, effectiveServerUrl);
-      autoSyncService.clearDriveReauth();
-      await onUpdateSettings({
-        localProfile: {
-          name: res.profile.name,
-          email: res.profile.email,
-          authProvider: 'google',
-          createdAt: new Date().toISOString(),
-        },
-        activeSurveyor: res.profile.name,
-        driveAutoBackup: true,
-      });
-      void identifyUserTelemetry(effectiveServerUrl, {
-        deviceUserId: res.profile.email || res.profile.name,
-        name: res.profile.name,
-        email: res.profile.email,
-        authProvider: 'google',
-      });
+      await persistGoogleSessionAndTelemetry(effectiveServerUrl, res.profile, false);
       await onRestoreDone();
       if (res.restored.found) {
         showToast(
@@ -154,10 +142,11 @@ export function AkunBackupPage({
     setLocalInstInput('');
     await onUpdateSettings({
       localProfile: null,
+      session: null,
       driveAutoBackup: false,
       hasSeenOpening: false,
     });
-    showToast('Silakan masuk kembali dengan akun lokal atau Google.', 'info');
+    showToast('Silakan masuk kembali dengan akun atau Google.', 'info');
   };
 
   const handleDriveBackup = async () => {
@@ -293,17 +282,23 @@ export function AkunBackupPage({
               </button>
             </div>
           </div>
-        ) : isLocalLoggedIn && settings.localProfile ? (
+        ) : isAccountLoggedIn && settings.localProfile ? (
           <>
             <div className="card" style={{ background: 'var(--leaf-light)', borderColor: 'var(--leaf)', marginBottom: 12 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                 <div>
                   <div style={{ fontWeight: 700, fontSize: 16 }}>{settings.localProfile.name}</div>
+                  {settings.localProfile.username && (
+                    <div className="field-hint mono">@{settings.localProfile.username}</div>
+                  )}
+                  {settings.localProfile.email && (
+                    <div className="field-hint">{settings.localProfile.email}</div>
+                  )}
                   {settings.localProfile.institution && (
                     <div className="field-hint">{settings.localProfile.institution}</div>
                   )}
                   <div className="field-hint" style={{ color: 'var(--leaf-dark)', marginTop: 2 }}>
-                    Akun Lokal Perangkat
+                    {settings.localProfile.authProvider === 'server' ? 'Akun Terdaftar' : 'Akun Lokal Perangkat'}
                   </div>
                 </div>
                 <button
@@ -516,12 +511,7 @@ export function AkunBackupPage({
                     type="button"
                     className="btn btn--ghost btn--sm"
                     style={{ color: 'var(--rust)' }}
-                    onClick={() => {
-                      const ok = window.confirm(
-                        `Hapus penelitian "${p.name}"?\n\nSemua parameter, data pengamatan, dan catatan status tanaman di proyek ini akan terhapus permanen dari perangkat.`
-                      );
-                      if (ok) void onDeleteProject(p.id);
-                    }}
+                    onClick={() => setConfirmProject({ id: p.id, name: p.name })}
                     title="Hapus proyek"
                   >
                     <Trash2 size={15} />
@@ -569,6 +559,23 @@ export function AkunBackupPage({
           </div>
         </details>
       )}
+
+      <ConfirmModal
+        open={Boolean(confirmProject)}
+        title="Hapus Penelitian?"
+        message={
+          confirmProject
+            ? `Hapus penelitian "${confirmProject.name}"? Semua parameter, data pengamatan, dan catatan status tanaman di proyek ini akan terhapus permanen dari perangkat.`
+            : ''
+        }
+        onCancel={() => setConfirmProject(null)}
+        onConfirm={() => {
+          if (confirmProject) {
+            void onDeleteProject(confirmProject.id);
+            setConfirmProject(null);
+          }
+        }}
+      />
     </div>
   );
 }

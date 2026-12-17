@@ -191,7 +191,8 @@ export function ProjectWizardModal({ open, serverUrl, initialProject, onClose, o
     patch: Partial<FactorLevel>
   ) => {
     const list = which === 1 ? [...factor1Levels] : [...factor2Levels];
-    list[idx] = { ...list[idx], ...patch };
+    const nextPatch = patch.code !== undefined ? { ...patch, fieldCode: patch.code } : patch;
+    list[idx] = { ...list[idx], ...nextPatch };
     if (which === 1) {
       setFactor1Levels(list);
       if (!initialProject && layoutMode === 'auto') {
@@ -386,20 +387,13 @@ export function ProjectWizardModal({ open, serverUrl, initialProject, onClose, o
               <input className="input" value={factor1Name} onChange={(e) => setFactor1Name(e.target.value)} />
             </div>
             {factor1Levels.map((lvl, idx) => (
-              <div key={idx} style={{ display: 'grid', gridTemplateColumns: '70px 70px 1fr auto', gap: 6, marginBottom: 6 }}>
+              <div key={idx} style={{ display: 'grid', gridTemplateColumns: '84px 1fr auto', gap: 6, marginBottom: 6 }}>
                 <input
                   className="input mono"
-                  placeholder="Skripsi"
+                  placeholder="Kode"
                   value={lvl.code}
                   onChange={(e) => updateFactorLevel(1, idx, { code: e.target.value })}
-                  title="Kode Skripsi"
-                />
-                <input
-                  className="input mono"
-                  placeholder="Lahan"
-                  value={lvl.fieldCode}
-                  onChange={(e) => updateFactorLevel(1, idx, { fieldCode: e.target.value })}
-                  title="Kode Label Lahan"
+                  title="Kode taraf"
                 />
                 <input
                   className="input"
@@ -429,18 +423,13 @@ export function ProjectWizardModal({ open, serverUrl, initialProject, onClose, o
                 <input className="input" value={factor2Name} onChange={(e) => setFactor2Name(e.target.value)} />
               </div>
               {factor2Levels.map((lvl, idx) => (
-                <div key={idx} style={{ display: 'grid', gridTemplateColumns: '70px 70px 1fr auto', gap: 6, marginBottom: 6 }}>
+                <div key={idx} style={{ display: 'grid', gridTemplateColumns: '84px 1fr auto', gap: 6, marginBottom: 6 }}>
                   <input
                     className="input mono"
-                    placeholder="Skripsi"
+                    placeholder="Kode"
                     value={lvl.code}
                     onChange={(e) => updateFactorLevel(2, idx, { code: e.target.value })}
-                  />
-                  <input
-                    className="input mono"
-                    placeholder="Lahan"
-                    value={lvl.fieldCode}
-                    onChange={(e) => updateFactorLevel(2, idx, { fieldCode: e.target.value })}
+                    title="Kode taraf"
                   />
                   <input
                     className="input"

@@ -29,6 +29,7 @@ describe('AgroNote Server API', () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         name: 'Hafiz Peneliti',
+        username: 'hafiz_p',
         email: 'hafiz@example.com',
         password: 'password123',
         institution: 'Fakultas Pertanian',
@@ -44,7 +45,7 @@ describe('AgroNote Server API', () => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        email: 'hafiz@example.com',
+        identifier: 'hafiz_p',
         password: 'password123',
         platform: 'ios_pwa',
       }),

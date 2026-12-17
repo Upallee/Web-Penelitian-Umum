@@ -42,7 +42,7 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
 
 export async function registerAccount(
   serverUrl: string,
-  payload: { name: string; email: string; password: string; institution?: string }
+  payload: { name: string; username?: string; email: string; password: string; institution?: string }
 ): Promise<UserSession> {
   const base = normalizeBaseUrl(serverUrl);
   return fetchJson<UserSession>(`${base}/api/auth/register`, {
@@ -58,7 +58,7 @@ export async function registerAccount(
 
 export async function loginAccount(
   serverUrl: string,
-  payload: { email: string; password: string }
+  payload: { identifier: string; password: string }
 ): Promise<UserSession> {
   const base = normalizeBaseUrl(serverUrl);
   return fetchJson<UserSession>(`${base}/api/auth/login`, {

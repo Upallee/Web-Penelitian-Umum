@@ -63,6 +63,28 @@ export async function createApp({ dbUrl, authToken } = {}) {
 
   const adminKey = process.env.ADMIN_KEY || 'agronote-admin-dev';
 
+  // Lightweight in-memory rate limiter for auth and collab endpoints
+  const rateBuckets = new Map();
+  function createRateLimiter(maxRequests, windowMs) {
+    return (req, res, next) => {
+      const ip = req.ip || req.headers['x-forwarded-for'] || 'unknown';
+      const key = `${req.path}:${ip}`;
+      const now = Date.now();
+      const entry = rateBuckets.get(key);
+      if (!entry || now > entry.resetAt) {
+        rateBuckets.set(key, { count: 1, resetAt: now + windowMs });
+        return next();
+      }
+      entry.count += 1;
+      if (entry.count > maxRequests) {
+        return res.status(429).json({ error: 'Terlalu banyak permintaan. Coba lagi sebentar.' });
+      }
+      return next();
+    };
+  }
+  const authLimiter = createRateLimiter(30, 60_000);
+  const collabLimiter = createRateLimiter(60, 60_000);
+
   app.get('/api/health', async (_req, res) => {
     await db.get('SELECT 1 AS ok');
     res.json({ ok: true, service: 'agronote-server', timestamp: new Date().toISOString() });
@@ -85,19 +107,30 @@ export async function createApp({ dbUrl, authToken } = {}) {
   // ──────────────────────────────────────────────────
   // Auth & User Telemetry (Login tracking)
   // ──────────────────────────────────────────────────
-  app.post('/api/auth/register', async (req, res) => {
-    const { email, password, name, institution = '', platform = 'web', appVersion = '1.0.0' } = req.body || {};
+  app.post('/api/auth/register', authLimiter, async (req, res) => {
+    const { email, username = '', password, name, institution = '', platform = 'web', appVersion = '1.0.0' } = req.body || {};
     if (!email || !password || !name) {
-      return res.status(400).json({ error: 'Nama, email, dan password wajib diisi.' });
+      return res.status(400).json({ error: 'Nama lengkap, email, dan password wajib diisi.' });
     }
     if (String(password).length < 6) {
       return res.status(400).json({ error: 'Password minimal 6 karakter.' });
     }
 
     const cleanEmail = String(email).trim().toLowerCase();
+    const cleanUsername = String(username || '').trim().toLowerCase();
+    if (cleanUsername && !/^[a-z0-9._-]{3,30}$/.test(cleanUsername)) {
+      return res.status(400).json({ error: 'Username harus 3–30 karakter (huruf, angka, titik, garis bawah, atau strip).' });
+    }
+
     const existing = await db.get('SELECT id FROM users WHERE email = ?', [cleanEmail]);
     if (existing) {
       return res.status(409).json({ error: 'Email sudah terdaftar. Silakan login.' });
+    }
+    if (cleanUsername) {
+      const existingUsername = await db.get('SELECT id FROM users WHERE LOWER(username) = ?', [cleanUsername]);
+      if (existingUsername) {
+        return res.status(409).json({ error: 'Username sudah dipakai. Pilih username lain.' });
+      }
     }
 
     const id = randomUUID();
@@ -105,9 +138,9 @@ export async function createApp({ dbUrl, authToken } = {}) {
     const passwordHash = hashPassword(String(password));
 
     await db.run(
-      `INSERT INTO users (id, email, name, institution, password_hash, auth_provider, role, created_at, last_login_at)
-       VALUES (?, ?, ?, ?, ?, 'server', 'researcher', ?, ?)`,
-      [id, cleanEmail, String(name).trim(), String(institution).trim(), passwordHash, now, now]
+      `INSERT INTO users (id, email, username, name, institution, password_hash, auth_provider, role, created_at, last_login_at)
+       VALUES (?, ?, ?, ?, ?, ?, 'server', 'researcher', ?, ?)`,
+      [id, cleanEmail, cleanUsername || null, String(name).trim(), String(institution).trim(), passwordHash, now, now]
     );
 
     await db.run(
@@ -116,21 +149,24 @@ export async function createApp({ dbUrl, authToken } = {}) {
       [randomUUID(), id, String(platform), String(appVersion), now]
     );
 
-    const user = { id, email: cleanEmail, name: String(name).trim(), institution: String(institution).trim(), role: 'researcher' };
+    const user = { id, email: cleanEmail, username: cleanUsername || undefined, name: String(name).trim(), institution: String(institution).trim(), role: 'researcher' };
     const token = signToken(user);
     return res.status(201).json({ token, user });
   });
 
-  app.post('/api/auth/login', async (req, res) => {
-    const { email, password, platform = 'web', appVersion = '1.0.0' } = req.body || {};
-    if (!email || !password) {
-      return res.status(400).json({ error: 'Email dan password wajib diisi.' });
+  app.post('/api/auth/login', authLimiter, async (req, res) => {
+    const { identifier, email, password, platform = 'web', appVersion = '1.0.0' } = req.body || {};
+    const loginKey = String(identifier || email || '').trim().toLowerCase();
+    if (!loginKey || !password) {
+      return res.status(400).json({ error: 'Username/email dan password wajib diisi.' });
     }
 
-    const cleanEmail = String(email).trim().toLowerCase();
-    const row = await db.get('SELECT * FROM users WHERE email = ?', [cleanEmail]);
+    const row = await db.get(
+      'SELECT * FROM users WHERE LOWER(email) = ? OR LOWER(username) = ?',
+      [loginKey, loginKey]
+    );
     if (!row || !verifyPassword(String(password), String(row.password_hash))) {
-      return res.status(401).json({ error: 'Email atau password salah.' });
+      return res.status(401).json({ error: 'Username/email atau password salah.' });
     }
 
     const now = new Date().toISOString();
@@ -144,6 +180,7 @@ export async function createApp({ dbUrl, authToken } = {}) {
     const user = {
       id: row.id,
       email: row.email,
+      username: row.username || undefined,
       name: row.name,
       institution: row.institution,
       role: row.role,
@@ -497,7 +534,7 @@ export async function createApp({ dbUrl, authToken } = {}) {
     });
   });
 
-  app.post('/api/collab/rooms/:code/join', async (req, res) => {
+  app.post('/api/collab/rooms/:code/join', collabLimiter, async (req, res) => {
     const code = String(req.params.code || '').trim().toUpperCase();
     const memberName = String(req.body?.memberName || '').trim();
     if (!memberName) {
@@ -540,7 +577,7 @@ export async function createApp({ dbUrl, authToken } = {}) {
     });
   });
 
-  app.post('/api/collab/rooms/:code/sync', async (req, res) => {
+  app.post('/api/collab/rooms/:code/sync', collabLimiter, async (req, res) => {
     const code = String(req.params.code || '').trim().toUpperCase();
     const row = await db.get('SELECT * FROM collab_rooms WHERE code = ?', [code]);
     if (!row) {

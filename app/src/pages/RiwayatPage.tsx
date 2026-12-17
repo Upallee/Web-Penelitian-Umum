@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Clock, Pencil, Trash2 } from 'lucide-react';
+import { ConfirmModal } from '../components/ConfirmModal';
 import type { ObservationEntry, ParameterDefinition, ResearchProject } from '../types/research';
 import { formatPlotDisplay } from '../utils/designUtils';
 import { formatScheduleLabel } from '../services/rekapEngine';
@@ -22,6 +23,7 @@ export function RiwayatPage({
   onDeleteEntry,
 }: Props) {
   const [filterParamId, setFilterParamId] = useState<string>('all');
+  const [confirmEntry, setConfirmEntry] = useState<{ id: string; label: string } | null>(null);
 
   const sortedEntries = useMemo(() => {
     const filtered =
@@ -111,12 +113,12 @@ export function RiwayatPage({
                   <button
                     type="button"
                     className="btn btn--danger btn--sm"
-                    onClick={() => {
-                      const ok = window.confirm(
-                        `Hapus catatan pengamatan ${param?.name || entry.parameterKey} pada ${plotText}?`
-                      );
-                      if (ok) void onDeleteEntry(entry.id);
-                    }}
+                    onClick={() =>
+                      setConfirmEntry({
+                        id: entry.id,
+                        label: `${param?.name || entry.parameterKey} pada ${plotText}`,
+                      })
+                    }
                   >
                     <Trash2 size={14} /> Hapus
                   </button>
@@ -126,6 +128,19 @@ export function RiwayatPage({
           })}
         </div>
       )}
+
+      <ConfirmModal
+        open={Boolean(confirmEntry)}
+        title="Hapus Catatan?"
+        message={confirmEntry ? `Hapus catatan pengamatan ${confirmEntry.label}?` : ''}
+        onCancel={() => setConfirmEntry(null)}
+        onConfirm={() => {
+          if (confirmEntry) {
+            void onDeleteEntry(confirmEntry.id);
+            setConfirmEntry(null);
+          }
+        }}
+      />
     </div>
   );
 }

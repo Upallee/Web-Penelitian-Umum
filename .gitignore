@@ -10,3 +10,5 @@ app/android/local.properties
 Thumbs.db
 xxxx.apps.googleusercontent.com.json
 
+# Playwright CLI output (may contain credentials)
+.playwright-cli/

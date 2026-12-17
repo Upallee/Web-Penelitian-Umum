@@ -1,35 +1,76 @@
 import { useState } from 'react';
 import { Capacitor } from '@capacitor/core';
-import { AlertTriangle, CheckCircle2, Download, Globe, ShieldAlert, UserPlus, Users, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Download, LogIn, ShieldAlert, UserPlus, Users, X } from 'lucide-react';
 import { APP_VERSION } from '../services/appUpdater';
 import { SYSTEM_CONFIG } from '../services/appConfig';
 import { OAUTH_REDIRECT_STARTED } from '../services/googleDriveBackup';
+
+export interface RegisterFormPayload {
+  name: string;
+  username: string;
+  email: string;
+  institution: string;
+  password: string;
+}
 
 interface Props {
   showSplashOnly: boolean;
   githubRepo: string;
   defaultGoogleClientId: string;
-  onCreateLocalAccount: (name: string, institution: string) => Promise<void>;
+  onLoginAccount: (identifier: string, password: string) => Promise<void>;
+  onRegisterAccount: (payload: RegisterFormPayload) => Promise<void>;
   onGoogleLogin: (clientId: string) => Promise<void>;
   onJoinResearch: (code: string, memberName: string) => Promise<void>;
+}
+
+function GoogleLogoIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" style={{ flexShrink: 0 }}>
+      <path
+        fill="#EA4335"
+        d="M12 5.04c1.94 0 3.51.68 4.6 1.72l3.43-3.43C17.95 1.39 15.24 0 12 0 7.31 0 3.25 2.69 1.28 6.61l4.02 3.12C6.24 6.86 8.88 5.04 12 5.04z"
+      />
+      <path
+        fill="#4285F4"
+        d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58l3.88 3.01c2.26-2.09 3.54-5.17 3.54-8.83z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.3 14.27c-.24-.71-.38-1.48-.38-2.27s.14-1.56.38-2.27L1.28 6.61A11.97 11.97 0 0 0 0 12c0 1.94.46 3.77 1.28 5.39l4.02-3.12z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 24c3.24 0 5.95-1.08 7.95-2.9l-3.88-3.01c-1.07.72-2.45 1.15-4.07 1.15-3.12 0-5.76-1.82-6.7-4.69l-4.02 3.12C3.25 21.31 7.31 24 12 24z"
+      />
+    </svg>
+  );
 }
 
 export function OpeningScreen({
   showSplashOnly,
   githubRepo,
   defaultGoogleClientId,
-  onCreateLocalAccount,
+  onLoginAccount,
+  onRegisterAccount,
   onGoogleLogin,
   onJoinResearch,
 }: Props) {
-  const [mode, setMode] = useState<'local' | 'google' | 'join'>('local');
-  const [localName, setLocalName] = useState('');
+  const [mode, setMode] = useState<'login' | 'signup' | 'join'>('login');
+  const [identifier, setIdentifier] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+
+  const [fullName, setFullName] = useState('');
+  const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
   const [institution, setInstitution] = useState('');
+  const [signupPassword, setSignupPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+
   const [joinCode, setJoinCode] = useState('');
   const [joinName, setJoinName] = useState('');
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
-  const [consentModal, setConsentModal] = useState<'local' | 'google' | null>(null);
+  const [consentModal, setConsentModal] = useState<'signup' | 'google' | null>(null);
   const [consentChecked, setConsentChecked] = useState(false);
 
   const effectiveClientId = (defaultGoogleClientId || SYSTEM_CONFIG.googleClientId).trim();
@@ -57,24 +98,59 @@ export function OpeningScreen({
     );
   }
 
-  const handleLocalSubmit = (e: React.FormEvent) => {
+  const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!localName.trim()) return;
-    setErrorMsg('');
-    setConsentChecked(false);
-    setConsentModal('local');
-  };
-
-  const confirmProceedLocal = async () => {
-    if (!consentChecked || !localName.trim()) return;
+    if (!identifier.trim() || !loginPassword) return;
     setErrorMsg('');
     setBusy(true);
     try {
-      await onCreateLocalAccount(localName.trim(), institution.trim());
+      await onLoginAccount(identifier.trim(), loginPassword);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Gagal login. Periksa username/email dan password.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSignupSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg('');
+    if (!fullName.trim() || !username.trim() || !email.trim() || !signupPassword) {
+      setErrorMsg('Lengkapi seluruh kolom yang wajib diisi.');
+      return;
+    }
+    if (!/^[a-zA-Z0-9._-]{3,30}$/.test(username.trim())) {
+      setErrorMsg('Username harus 3–30 karakter (huruf, angka, titik, garis bawah, atau strip).');
+      return;
+    }
+    if (signupPassword.length < 6) {
+      setErrorMsg('Password minimal 6 karakter.');
+      return;
+    }
+    if (signupPassword !== confirmPassword) {
+      setErrorMsg('Konfirmasi password tidak cocok.');
+      return;
+    }
+    setConsentChecked(false);
+    setConsentModal('signup');
+  };
+
+  const confirmProceedSignup = async () => {
+    if (!consentChecked) return;
+    setErrorMsg('');
+    setBusy(true);
+    try {
+      await onRegisterAccount({
+        name: fullName.trim(),
+        username: username.trim().toLowerCase(),
+        email: email.trim().toLowerCase(),
+        institution: institution.trim(),
+        password: signupPassword,
+      });
       setConsentModal(null);
     } catch (err) {
       setConsentModal(null);
-      setErrorMsg(err instanceof Error ? err.message : 'Gagal membuat akun lokal.');
+      setErrorMsg(err instanceof Error ? err.message : 'Gagal mendaftarkan akun.');
     } finally {
       setBusy(false);
     }
@@ -148,7 +224,9 @@ export function OpeningScreen({
             <img src="/logo.png" alt="Logo AgroNote" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
           </div>
           <div>
-            <h1 style={{ margin: 0, fontSize: 21 }}>Selamat Datang di AgroNote</h1>
+            <h1 style={{ margin: 0, fontSize: 21 }}>
+              {mode === 'signup' ? 'Daftar Akun AgroNote' : mode === 'join' ? 'Gabung Penelitian Tim' : 'Masuk ke AgroNote'}
+            </h1>
             <div className="field-hint">
               Catat data lahan lebih cepat, offline-first, & siap ekspor Excel.
             </div>
@@ -158,23 +236,23 @@ export function OpeningScreen({
         <div className="chip-row" style={{ marginBottom: 14, justifyContent: 'center' }}>
           <button
             type="button"
-            className={`chip ${mode === 'local' ? 'chip--active' : ''}`}
+            className={`chip ${mode === 'login' ? 'chip--active' : ''}`}
             onClick={() => {
-              setMode('local');
+              setMode('login');
               setErrorMsg('');
             }}
           >
-            <UserPlus size={14} /> Akun Lokal
+            <LogIn size={14} /> Login
           </button>
           <button
             type="button"
-            className={`chip ${mode === 'google' ? 'chip--active' : ''}`}
+            className={`chip ${mode === 'signup' ? 'chip--active' : ''}`}
             onClick={() => {
-              setMode('google');
+              setMode('signup');
               setErrorMsg('');
             }}
           >
-            <Globe size={14} /> Login Google
+            <UserPlus size={14} /> Daftar Akun
           </button>
           <button
             type="button"
@@ -194,49 +272,193 @@ export function OpeningScreen({
           </div>
         )}
 
-        {mode === 'local' && (
-          <form onSubmit={handleLocalSubmit}>
-            <p className="field-hint" style={{ marginTop: 0, marginBottom: 12 }}>
-              Buat profil peneliti langsung di HP Anda. Data penelitian tersimpan aman di perangkat.
-            </p>
-            <div className="field-group">
-              <label className="field-label">Nama Peneliti *</label>
-              <input
-                className="input"
-                required
-                placeholder="Mis. Hafiz"
-                value={localName}
-                onChange={(e) => setLocalName(e.target.value)}
-              />
-            </div>
-            <div className="field-group">
-              <label className="field-label">Kampus / Instansi (opsional)</label>
-              <input
-                className="input"
-                placeholder="Mis. Agroteknologi"
-                value={institution}
-                onChange={(e) => setInstitution(e.target.value)}
-              />
-            </div>
-            <button type="submit" className="btn btn--primary btn--full" disabled={busy}>
-              {busy ? 'Menyiapkan...' : 'Mulai dengan Akun Lokal'}
-            </button>
-          </form>
-        )}
-
-        {mode === 'google' && (
+        {mode === 'login' && (
           <div>
-            <p className="field-hint" style={{ marginTop: 0, marginBottom: 14 }}>
-              Klik tombol di bawah untuk memilih akun Google Anda dan mengizinkan akses Google Drive. Jika akun tersebut sudah memiliki backup penelitian, datanya otomatis dipulihkan.
-            </p>
+            <form onSubmit={handleLoginSubmit}>
+              <div className="field-group">
+                <label className="field-label">Username atau Email *</label>
+                <input
+                  className="input"
+                  required
+                  autoComplete="username"
+                  placeholder="Mis. hafiz_agro atau email@kampus.ac.id"
+                  value={identifier}
+                  onChange={(e) => setIdentifier(e.target.value)}
+                />
+              </div>
+              <div className="field-group">
+                <label className="field-label">Password *</label>
+                <input
+                  type="password"
+                  className="input"
+                  required
+                  autoComplete="current-password"
+                  placeholder="Masukkan password"
+                  value={loginPassword}
+                  onChange={(e) => setLoginPassword(e.target.value)}
+                />
+              </div>
+              <button type="submit" className="btn btn--primary btn--full" disabled={busy}>
+                <LogIn size={16} /> {busy ? 'Memproses...' : 'Login'}
+              </button>
+            </form>
+
+            <div style={{ textAlign: 'center', margin: '12px 0', fontSize: 13, color: 'var(--ink-soft)' }}>
+              Belum punya akun?{' '}
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('signup');
+                  setErrorMsg('');
+                }}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  padding: 0,
+                  color: 'var(--leaf-dark)',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  textDecoration: 'underline',
+                  fontSize: 13,
+                }}
+              >
+                Daftar akun
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '10px 0' }}>
+              <div style={{ flex: 1, height: 1, background: 'var(--line)' }} />
+              <span className="field-hint">atau</span>
+              <div style={{ flex: 1, height: 1, background: 'var(--line)' }} />
+            </div>
+
             <button
               type="button"
-              className="btn btn--primary btn--full"
+              className="btn btn--secondary btn--full"
               onClick={handleGoogleClick}
               disabled={busy}
             >
-              <Globe size={17} />
-              {busy ? 'Menghubungkan Google...' : 'Masuk dengan Google'}
+              <GoogleLogoIcon />
+              <span>{busy ? 'Menghubungkan Google...' : 'Masuk dengan Google'}</span>
+            </button>
+          </div>
+        )}
+
+        {mode === 'signup' && (
+          <div>
+            <form onSubmit={handleSignupSubmit}>
+              <div className="field-group">
+                <label className="field-label">Nama Lengkap *</label>
+                <input
+                  className="input"
+                  required
+                  placeholder="Mis. Hafiz Naufal"
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                />
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                <div className="field-group">
+                  <label className="field-label">Username *</label>
+                  <input
+                    className="input mono"
+                    required
+                    autoComplete="username"
+                    placeholder="hafiz_agro"
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                  />
+                </div>
+                <div className="field-group">
+                  <label className="field-label">Instansi</label>
+                  <input
+                    className="input"
+                    placeholder="Kampus / Lembaga"
+                    value={institution}
+                    onChange={(e) => setInstitution(e.target.value)}
+                  />
+                </div>
+              </div>
+              <div className="field-group">
+                <label className="field-label">Email *</label>
+                <input
+                  type="email"
+                  className="input"
+                  required
+                  autoComplete="email"
+                  placeholder="email@contoh.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                <div className="field-group">
+                  <label className="field-label">Password *</label>
+                  <input
+                    type="password"
+                    className="input"
+                    required
+                    autoComplete="new-password"
+                    placeholder="Min. 6 karakter"
+                    value={signupPassword}
+                    onChange={(e) => setSignupPassword(e.target.value)}
+                  />
+                </div>
+                <div className="field-group">
+                  <label className="field-label">Konfirmasi Password *</label>
+                  <input
+                    type="password"
+                    className="input"
+                    required
+                    autoComplete="new-password"
+                    placeholder="Ulangi password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                  />
+                </div>
+              </div>
+              <button type="submit" className="btn btn--primary btn--full" disabled={busy}>
+                <UserPlus size={16} /> {busy ? 'Mendaftarkan...' : 'Daftar Akun'}
+              </button>
+            </form>
+
+            <div style={{ textAlign: 'center', margin: '12px 0', fontSize: 13, color: 'var(--ink-soft)' }}>
+              Sudah punya akun?{' '}
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('login');
+                  setErrorMsg('');
+                }}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  padding: 0,
+                  color: 'var(--leaf-dark)',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  textDecoration: 'underline',
+                  fontSize: 13,
+                }}
+              >
+                Login di sini
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '10px 0' }}>
+              <div style={{ flex: 1, height: 1, background: 'var(--line)' }} />
+              <span className="field-hint">atau</span>
+              <div style={{ flex: 1, height: 1, background: 'var(--line)' }} />
+            </div>
+
+            <button
+              type="button"
+              className="btn btn--secondary btn--full"
+              onClick={handleGoogleClick}
+              disabled={busy}
+            >
+              <GoogleLogoIcon />
+              <span>{busy ? 'Menghubungkan Google...' : 'Daftar dengan Google'}</span>
             </button>
           </div>
         )}
@@ -303,13 +525,13 @@ export function OpeningScreen({
                 id="consent-modal-title"
                 style={{ margin: 0, fontSize: 18, display: 'flex', alignItems: 'center', gap: 8 }}
               >
-                {consentModal === 'local' ? (
+                {consentModal === 'signup' ? (
                   <ShieldAlert size={20} color="var(--grain)" />
                 ) : (
                   <CheckCircle2 size={20} color="var(--leaf)" />
                 )}
-                {consentModal === 'local'
-                  ? 'Informasi Akun Lokal & Penyimpanan'
+                {consentModal === 'signup'
+                  ? 'Informasi Penyimpanan Data Akun'
                   : 'Informasi Akun Google & Backup'}
               </h2>
               <button
@@ -322,20 +544,20 @@ export function OpeningScreen({
               </button>
             </div>
 
-            {consentModal === 'local' ? (
+            {consentModal === 'signup' ? (
               <div className="card" style={{ background: 'var(--surface-muted)', marginBottom: 12 }}>
                 <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 6 }}>
-                  Bagaimana Akun Lokal Bekerja?
+                  Bagaimana Data Penelitian Disimpan?
                 </div>
                 <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, lineHeight: 1.6, color: 'var(--ink)' }}>
                   <li>
-                    <strong>Data disimpan di perangkat ini saja:</strong> Proyek, denah petak, catatan pengamatan, dan foto tersimpan secara lokal di HP/browser ini dan <strong>tidak disimpan di server developer</strong>.
+                    <strong>Identitas akun terdaftar aman:</strong> Akun Anda (username, email, password) terdaftar di server untuk verifikasi kepemilikan profil, sehingga tidak tertukar dengan peneliti lain.
                   </li>
                   <li>
-                    <strong>Risiko hilang jika cache/aplikasi dihapus:</strong> Jika Anda membersihkan data browser, meng-<em>uninstall</em> aplikasi, atau berganti perangkat tanpa backup, data lokal tidak dapat dipulihkan dari server.
+                    <strong>Data penelitian tersimpan di perangkat Anda:</strong> Proyek, denah petak, dan data pengamatan tetap disimpan secara lokal di HP/browser agar dapat dipakai offline di lahan.
                   </li>
                   <li>
-                    <strong>Bisa aktifkan Auto Backup Google Drive nanti:</strong> Setelah masuk, Anda tetap dapat menghubungkan akun Google dan mengaktifkan <strong>Auto Backup ke Google Drive</strong> kapan saja di menu <strong>Akun</strong>, atau rutin memakai fitur <strong>Ekspor Backup (.json)</strong>.
+                    <strong>Bisa aktifkan Auto Backup Google Drive:</strong> Setelah masuk, Anda dapat menghubungkan Google Drive di menu <strong>Akun</strong> atau rutin mengekspor cadangan <code>.json</code> / <code>.xlsx</code>.
                   </li>
                 </ul>
               </div>
@@ -368,7 +590,7 @@ export function OpeningScreen({
                   Karena seluruh data penelitian disimpan di perangkat Anda atau di akun Google Drive pribadi Anda sendiri, <strong>kehilangan data akibat penghapusan cache/aplikasi, kerusakan perangkat, lupa melakukan backup, atau kendala akun Google pengguna berada di luar tanggung jawab developer</strong>.
                 </li>
                 <li>
-                  Pengguna tetap disarankan melakukan ekspor cadangan berkala (<strong>Ekspor Backup .json</strong> atau <strong>Ekspor Excel .xlsx</strong>) untuk keamanan ganda data penelitian penting.
+                  Pengguna tetap disarankan melakukan ekspor cadangan berkala (<strong>Ekspor Backup .json</strong> atau <strong>Export to Excel .xlsx</strong>) untuk keamanan ganda data penelitian penting.
                 </li>
                 <li>
                   Dengan melanjutkan, Anda memahami{' '}
@@ -406,30 +628,30 @@ export function OpeningScreen({
                 style={{ marginTop: 2, width: 18, height: 18, flexShrink: 0 }}
               />
               <span>
-                {consentModal === 'local'
-                  ? 'Saya telah membaca penjelasan akun lokal dan menyetujui pemberitahuan dari developer di atas.'
+                {consentModal === 'signup'
+                  ? 'Saya telah membaca penjelasan penyimpanan data dan menyetujui pemberitahuan dari developer di atas.'
                   : 'Saya sudah membaca dan menyetujui ketentuan penyimpanan data serta pemberitahuan dari developer di atas.'}
               </span>
             </label>
 
-            {consentModal === 'local' ? (
+            {consentModal === 'signup' ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 <button
                   type="button"
                   className="btn btn--primary btn--full"
                   disabled={!consentChecked || busy}
-                  onClick={confirmProceedGoogle}
+                  onClick={confirmProceedSignup}
                 >
-                  <Globe size={16} />
-                  {busy ? 'Menghubungkan Google...' : 'Masuk lewat Google (Disarankan)'}
+                  {busy ? 'Mendaftarkan akun...' : 'Lanjut Daftar Akun'}
                 </button>
                 <button
                   type="button"
                   className="btn btn--secondary btn--full"
                   disabled={!consentChecked || busy}
-                  onClick={confirmProceedLocal}
+                  onClick={confirmProceedGoogle}
                 >
-                  {busy ? 'Menyiapkan akun lokal...' : 'Tetap Lanjut Akun Lokal'}
+                  <GoogleLogoIcon />
+                  <span>{busy ? 'Menghubungkan Google...' : 'Daftar lewat Google'}</span>
                 </button>
               </div>
             ) : (

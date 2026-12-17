@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { BookMarked, HeartCrack, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ConfirmModal } from '../components/ConfirmModal';
 import type {
   ObservationEntry,
   ParameterCategory,
@@ -41,6 +43,8 @@ export function InputPage({
   onDeleteParameter,
   onOpenPlantStatus,
 }: Props) {
+  const [confirmParam, setConfirmParam] = useState<{ id: string; name: string; filled: number } | null>(null);
+
   if (!project) {
     return (
       <div className="page-container">
@@ -133,13 +137,7 @@ export function InputPage({
                         type="button"
                         className="btn btn--ghost btn--sm"
                         style={{ color: 'var(--rust)' }}
-                        onClick={() => {
-                          const entryWord = filled > 0 ? `${filled} data pengamatan` : 'parameter ini';
-                          const ok = window.confirm(
-                            `Hapus parameter "${param.name}"?\n\nSeluruh ${entryWord} pada parameter ini akan terhapus permanen.`
-                          );
-                          if (ok) onDeleteParameter(param.id);
-                        }}
+                        onClick={() => setConfirmParam({ id: param.id, name: param.name, filled })}
                         title="Hapus parameter"
                       >
                         <Trash2 size={15} />
@@ -152,6 +150,23 @@ export function InputPage({
           );
         })
       )}
+
+      <ConfirmModal
+        open={Boolean(confirmParam)}
+        title="Hapus Parameter?"
+        message={
+          confirmParam
+            ? `Hapus parameter "${confirmParam.name}"? Seluruh ${confirmParam.filled > 0 ? `${confirmParam.filled} data pengamatan` : 'pengaturan parameter'} ini akan terhapus permanen.`
+            : ''
+        }
+        onCancel={() => setConfirmParam(null)}
+        onConfirm={() => {
+          if (confirmParam) {
+            onDeleteParameter(confirmParam.id);
+            setConfirmParam(null);
+          }
+        }}
+      />
     </div>
   );
 }

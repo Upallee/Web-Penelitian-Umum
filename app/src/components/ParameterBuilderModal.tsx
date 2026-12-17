@@ -34,8 +34,6 @@ export function ParameterBuilderModal({
   const [unit, setUnit] = useState('cm');
   const [step, setStep] = useState(0.5);
   const [decimals, setDecimals] = useState(1);
-  const [minWarning, setMinWarning] = useState('');
-  const [maxWarning, setMaxWarning] = useState('');
   const [subSampleCount, setSubSampleCount] = useState(1);
   const [subSampleLabel, setSubSampleLabel] = useState('Helai');
   const [scheduleMode, setScheduleMode] = useState<ScheduleMode>('hst');
@@ -64,8 +62,6 @@ export function ParameterBuilderModal({
       setUnit(initialSchema.unit || '');
       setStep(initialSchema.step ?? 0.5);
       setDecimals(initialSchema.decimals ?? 1);
-      setMinWarning(initialSchema.minWarning !== undefined ? String(initialSchema.minWarning) : '');
-      setMaxWarning(initialSchema.maxWarning !== undefined ? String(initialSchema.maxWarning) : '');
       setSubSampleCount(initialSchema.subSampleCount ?? 1);
       setSubSampleLabel(initialSchema.subSampleLabel || 'Helai');
       setScheduleMode(initialSchema.scheduleMode);
@@ -86,8 +82,6 @@ export function ParameterBuilderModal({
       setUnit('cm');
       setStep(0.5);
       setDecimals(1);
-      setMinWarning('');
-      setMaxWarning('');
       setSubSampleCount(1);
       setSubSampleLabel('Helai');
       setScheduleMode('hst');
@@ -137,8 +131,8 @@ export function ParameterBuilderModal({
         unit: unit.trim(),
         step: Number(step) || 0.1,
         decimals: Number(decimals) || 0,
-        minWarning: minWarning !== '' ? Number(minWarning) : undefined,
-        maxWarning: maxWarning !== '' ? Number(maxWarning) : undefined,
+        minWarning: initialSchema?.minWarning,
+        maxWarning: initialSchema?.maxWarning,
         subSampleCount: inputType === 'number' ? Math.max(1, Number(subSampleCount) || 1) : 1,
         subSampleLabel: subSampleLabel.trim() || 'Ulangan',
         metrics: inputType === 'multi_metric' ? metrics : undefined,
@@ -251,39 +245,31 @@ export function ParameterBuilderModal({
 
           {inputType === 'number' && (
             <div className="card" style={{ marginBottom: 12, background: 'var(--surface-muted)' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
-                <div className="field-group">
-                  <label className="field-label">Satuan</label>
-                  <input className="input" value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="cm / g / mm" />
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 10 }}>
+                <div className="field-group" style={{ marginBottom: 0 }}>
+                  <label className="field-label">Label Sub-ukur</label>
+                  <input className="input" value={subSampleLabel} onChange={(e) => setSubSampleLabel(e.target.value)} placeholder="Mis. Helai / Buah" />
                 </div>
-                <div className="field-group">
-                  <label className="field-label">Step</label>
-                  <input type="number" step="any" className="input mono" value={step} onChange={(e) => setStep(Number(e.target.value))} />
-                </div>
-                <div className="field-group">
-                  <label className="field-label">Desimal</label>
-                  <input type="number" min={0} max={4} className="input mono" value={decimals} onChange={(e) => setDecimals(Number(e.target.value))} />
-                </div>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                <div className="field-group">
-                  <label className="field-label">Peringatan Min</label>
-                  <input type="number" step="any" className="input mono" value={minWarning} onChange={(e) => setMinWarning(e.target.value)} placeholder="Opsional" />
-                </div>
-                <div className="field-group">
-                  <label className="field-label">Peringatan Max</label>
-                  <input type="number" step="any" className="input mono" value={maxWarning} onChange={(e) => setMaxWarning(e.target.value)} placeholder="Opsional" />
-                </div>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                 <div className="field-group" style={{ marginBottom: 0 }}>
                   <label className="field-label">Ulangan Ukur / Entri</label>
                   <input type="number" min={1} max={10} className="input mono" value={subSampleCount} onChange={(e) => setSubSampleCount(Number(e.target.value))} />
                   <span className="field-hint">Mis. 3 untuk 3 helai daun (otomatis rata-rata)</span>
                 </div>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
                 <div className="field-group" style={{ marginBottom: 0 }}>
-                  <label className="field-label">Label Sub-ukur</label>
-                  <input className="input" value={subSampleLabel} onChange={(e) => setSubSampleLabel(e.target.value)} />
+                  <label className="field-label">Satuan</label>
+                  <input className="input" value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="cm / g / mm" />
+                </div>
+                <div className="field-group" style={{ marginBottom: 0 }}>
+                  <label className="field-label">Step (+/-)</label>
+                  <input type="number" step="any" className="input mono" value={step} onChange={(e) => setStep(Number(e.target.value))} />
+                  <span className="field-hint">Kenaikan tombol + / -</span>
+                </div>
+                <div className="field-group" style={{ marginBottom: 0 }}>
+                  <label className="field-label">Desimal</label>
+                  <input type="number" min={0} max={4} className="input mono" value={decimals} onChange={(e) => setDecimals(Number(e.target.value))} />
+                  <span className="field-hint">Angka belakang koma</span>
                 </div>
               </div>
             </div>

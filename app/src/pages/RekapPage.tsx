@@ -27,7 +27,7 @@ export function RekapPage({ project, parameters, entries, labelMode }: Props) {
   const rekapableParams = useMemo(() => parameters.filter((p) => p.scope !== 'global'), [parameters]);
   const [selectedParamId, setSelectedParamId] = useState<string>('');
   const [selectedSlot, setSelectedSlot] = useState<string>('default');
-  const [mode, setMode] = useState<'kombinasi' | 'matrix' | 'mentah'>('kombinasi');
+  const [mode, setMode] = useState<'kombinasi' | 'mentah'>('kombinasi');
 
   const selectedParam = useMemo(
     () => rekapableParams.find((p) => p.id === selectedParamId) || rekapableParams[0] || null,
@@ -59,40 +59,54 @@ export function RekapPage({ project, parameters, entries, labelMode }: Props) {
     : null;
   const rawTable = buildRawPlotTable(project, parameters, entries, labelMode);
 
-  const handleCopyTsv = async () => {
-    let tsv = '';
-    if (mode === 'mentah') {
-      const header = rawTable.columns.map((c) => c.label).join('\t');
-      const lines = rawTable.rows.map((r) => rawTable.columns.map((c) => r[c.key] ?? '').join('\t'));
-      tsv = [header, ...lines].join('\n');
-    } else if (rekapData && mode === 'matrix' && rekapData.matrix) {
-      const m = rekapData.matrix;
-      const header = [`${project.factor1Name}\\${project.factor2Name}`, ...m.colLabels, 'Rata-rata'].join('\t');
-      const lines = m.rowLabels.map((rl, i) => [rl, ...m.cells[i].map((v) => v ?? ''), m.rowMeans[i] ?? ''].join('\t'));
-      const footer = ['Rata-rata', ...m.colMeans.map((v) => v ?? ''), m.grandMean ?? ''].join('\t');
-      tsv = [header, ...lines, footer].join('\n');
-    } else if (rekapData) {
-      const header = [
-        project.factor1Name,
-        ...(project.designType === 'RAKL_2F' ? [project.factor2Name] : []),
-        ...reps,
-        'Jumlah',
-        'Rata-rata',
-      ].join('\t');
-      const lines = rekapData.allReps.map((r) =>
-        [
-          r.f1Label,
-          ...(project.designType === 'RAKL_2F' ? [r.f2Label] : []),
-          ...r.repMeans.map((v) => v ?? ''),
-          r.totalSum ?? '',
-          r.grandMean ?? '',
-        ].join('\t')
-      );
-      tsv = [header, ...lines].join('\n');
-    }
+  const copyTsvLines = async (lines: string[], label: string) => {
+    await navigator.clipboard.writeText(lines.join('\n'));
+    showToast(`${label} disalin! Langsung tempel (Paste) di Excel atau Google Sheets.`, 'success');
+  };
 
-    await navigator.clipboard.writeText(tsv);
-    showToast('Tabel disalin! Langsung tempel (Paste) di Excel atau Google Sheets.', 'success');
+  const handleCopyAllReps = async () => {
+    if (!rekapData) return;
+    const header = [
+      project.factor1Name,
+      ...(project.designType === 'RAKL_2F' ? [project.factor2Name] : []),
+      ...reps,
+      'Jumlah',
+      'Rata-rata',
+    ].join('\t');
+    const lines = rekapData.allReps.map((r) =>
+      [
+        r.f1Label,
+        ...(project.designType === 'RAKL_2F' ? [r.f2Label] : []),
+        ...r.repMeans.map((v) => v ?? ''),
+        r.totalSum ?? '',
+        r.grandMean ?? '',
+      ].join('\t')
+    );
+    await copyTsvLines([header, ...lines], 'Tabel Rekap Semua Ulangan');
+  };
+
+  const handleCopyRep = async (rep: string) => {
+    if (!rekapData) return;
+    const sampleHeaders =
+      selectedParam?.scope === 'per_sampel'
+        ? Array.from({ length: project.samplesPerPlot }, (_, i) => `S${i + 1}`)
+        : ['Nilai'];
+    const header = ['Perlakuan', ...sampleHeaders, 'Jumlah', 'Rata-rata'].join('\t');
+    const lines = (rekapData.byRep[rep] || []).map((row) =>
+      [
+        row.treatmentLabel,
+        ...row.samples.map((s) => s ?? ''),
+        row.plotSum ?? '',
+        row.plotMean ?? '',
+      ].join('\t')
+    );
+    await copyTsvLines([header, ...lines], `Tabel Detail ${rep}`);
+  };
+
+  const handleCopyRaw = async () => {
+    const header = rawTable.columns.map((c) => c.label).join('\t');
+    const lines = rawTable.rows.map((r) => rawTable.columns.map((c) => r[c.key] ?? '').join('\t'));
+    await copyTsvLines([header, ...lines], 'Tabel Data Mentah');
   };
 
   const handleExportExcel = async () => {
@@ -109,29 +123,29 @@ export function RekapPage({ project, parameters, entries, labelMode }: Props) {
       <div className="card">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 10 }}>
           <h2 style={{ margin: 0, fontSize: 17, display: 'flex', alignItems: 'center', gap: 6 }}>
-            <FileSpreadsheet size={18} color="var(--leaf)" /> Rekap & Tabulasi Data
+            <FileSpreadsheet size={18} color="var(--leaf)" /> Rekap &amp; Tabulasi Data
           </h2>
-          <div style={{ display: 'flex', gap: 6 }}>
-            <button type="button" className="btn btn--secondary btn--sm" onClick={handleCopyTsv}>
-              <Copy size={14} /> Salin
-            </button>
-            <button type="button" className="btn btn--primary btn--sm" onClick={handleExportExcel}>
-              <Download size={14} /> Excel
-            </button>
-          </div>
+          <button type="button" className="btn btn--primary btn--sm" onClick={handleExportExcel} style={{ flexShrink: 0 }}>
+            <Download size={14} /> Export to Excel
+          </button>
         </div>
 
-        <div className="chip-row" style={{ marginBottom: 10 }}>
-          <button type="button" className={`chip ${mode === 'kombinasi' ? 'chip--active' : ''}`} onClick={() => setMode('kombinasi')}>
-            Per Ulangan & Rekap
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 10 }}>
+          <button
+            type="button"
+            className={`chip ${mode === 'kombinasi' ? 'chip--active' : ''}`}
+            style={{ justifyContent: 'center', whiteSpace: 'nowrap' }}
+            onClick={() => setMode('kombinasi')}
+          >
+            Per Ulangan &amp; Rekap
           </button>
-          {project.designType === 'RAKL_2F' && (
-            <button type="button" className={`chip ${mode === 'matrix' ? 'chip--active' : ''}`} onClick={() => setMode('matrix')}>
-              Matrix {project.factor1Levels.length}×{project.factor2Levels.length}
-            </button>
-          )}
-          <button type="button" className={`chip ${mode === 'mentah' ? 'chip--active' : ''}`} onClick={() => setMode('mentah')}>
-            Data Mentah Petak
+          <button
+            type="button"
+            className={`chip ${mode === 'mentah' ? 'chip--active' : ''}`}
+            style={{ justifyContent: 'center', whiteSpace: 'nowrap' }}
+            onClick={() => setMode('mentah')}
+          >
+            Data Mentah
           </button>
         </div>
 
@@ -175,9 +189,14 @@ export function RekapPage({ project, parameters, entries, labelMode }: Props) {
       ) : mode === 'kombinasi' && rekapData ? (
         <>
           <div className="card">
-            <h3 className="section-title" style={{ marginBottom: 8 }}>
-              Rekap Semua Ulangan — {selectedParam?.name}
-            </h3>
+            <div className="section-header" style={{ marginBottom: 8 }}>
+              <h3 className="section-title" style={{ margin: 0 }}>
+                Rekap Semua Ulangan — {selectedParam?.name}
+              </h3>
+              <button type="button" className="btn btn--secondary btn--sm" onClick={handleCopyAllReps}>
+                <Copy size={13} /> Salin
+              </button>
+            </div>
             <div className="table-scroll">
               <table className="data-table">
                 <thead>
@@ -210,7 +229,12 @@ export function RekapPage({ project, parameters, entries, labelMode }: Props) {
 
           {reps.map((rep) => (
             <div key={rep} className="card">
-              <h3 className="section-title" style={{ marginBottom: 8 }}>Detail {rep}</h3>
+              <div className="section-header" style={{ marginBottom: 8 }}>
+                <h3 className="section-title" style={{ margin: 0 }}>Detail {rep}</h3>
+                <button type="button" className="btn btn--secondary btn--sm" onClick={() => void handleCopyRep(rep)}>
+                  <Copy size={13} /> Salin
+                </button>
+              </div>
               <div className="table-scroll">
                 <table className="data-table">
                   <thead>
@@ -243,46 +267,14 @@ export function RekapPage({ project, parameters, entries, labelMode }: Props) {
             </div>
           ))}
         </>
-      ) : mode === 'matrix' && rekapData?.matrix ? (
-        <div className="card">
-          <h3 className="section-title" style={{ marginBottom: 8 }}>
-            Tabel Dwi Arah ({project.factor1Name} × {project.factor2Name})
-          </h3>
-          <div className="table-scroll">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>{project.factor1Name} \ {project.factor2Name}</th>
-                  {rekapData.matrix.colLabels.map((c) => (
-                    <th key={c} className="mono">{c}</th>
-                  ))}
-                  <th>Rata-rata</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rekapData.matrix.rowLabels.map((rl, rIdx) => (
-                  <tr key={rl}>
-                    <td className="mono"><strong>{rl}</strong></td>
-                    {rekapData.matrix!.cells[rIdx].map((val, cIdx) => (
-                      <td key={cIdx} className="mono">{val ?? '—'}</td>
-                    ))}
-                    <td className="mono"><strong>{rekapData.matrix!.rowMeans[rIdx] ?? '—'}</strong></td>
-                  </tr>
-                ))}
-                <tr>
-                  <td><strong>Rata-rata</strong></td>
-                  {rekapData.matrix.colMeans.map((m, i) => (
-                    <td key={i} className="mono"><strong>{m ?? '—'}</strong></td>
-                  ))}
-                  <td className="mono"><strong>{rekapData.matrix.grandMean ?? '—'}</strong></td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
       ) : (
         <div className="card">
-          <h3 className="section-title" style={{ marginBottom: 8 }}>Data Mentah per Petak ({rawTable.rows.length} Baris)</h3>
+          <div className="section-header" style={{ marginBottom: 8 }}>
+            <h3 className="section-title" style={{ margin: 0 }}>Data Mentah per Petak ({rawTable.rows.length} Baris)</h3>
+            <button type="button" className="btn btn--secondary btn--sm" onClick={handleCopyRaw}>
+              <Copy size={13} /> Salin
+            </button>
+          </div>
           <div className="table-scroll">
             <table className="data-table">
               <thead>

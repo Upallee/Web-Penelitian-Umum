@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { registerSW } from 'virtual:pwa-register';
 import {
@@ -6,7 +6,9 @@ import {
   Clock,
   FileSpreadsheet,
   Home,
+  Moon,
   Settings,
+  Sun,
 } from 'lucide-react';
 import { db, DEFAULT_SETTINGS, getAppSettings, updateAppSettings } from './db/dexieDb';
 import type {
@@ -17,8 +19,16 @@ import type {
   PlantStatusRecord,
   ResearchProject,
 } from './types/research';
-import { identifyUserTelemetry, joinCollabRoom, publishParameterTemplate, type CollabRoomSnapshot } from './services/serverApi';
+import {
+  identifyUserTelemetry,
+  joinCollabRoom,
+  loginAccount,
+  publishParameterTemplate,
+  registerAccount,
+  type CollabRoomSnapshot,
+} from './services/serverApi';
 import { SYSTEM_CONFIG } from './services/appConfig';
+import { persistGoogleSessionAndTelemetry } from './services/authSessionHelper';
 import { autoSyncService, type AutoSyncSnapshot } from './services/autoSyncService';
 import {
   completeGoogleLoginWithToken,
@@ -37,24 +47,41 @@ import {
 import { ToastProvider, useToast } from './components/Toast';
 import { OpeningScreen } from './components/OpeningScreen';
 import { UpdatePromptModal } from './components/UpdatePromptModal';
-import { TeamCollabModal } from './components/TeamCollabModal';
-import { ProjectWizardModal } from './components/ProjectWizardModal';
-import { ParameterBankModal } from './components/ParameterBankModal';
-import { ParameterBuilderModal } from './components/ParameterBuilderModal';
 import { FieldObservationView } from './components/FieldObservationView';
-import { PlantStatusModal } from './components/PlantStatusModal';
 import { BerandaPage } from './pages/BerandaPage';
 import { InputPage } from './pages/InputPage';
-import { RekapPage } from './pages/RekapPage';
-import { RiwayatPage } from './pages/RiwayatPage';
-import { AkunBackupPage } from './pages/AkunBackupPage';
+
+const RekapPage = lazy(() => import('./pages/RekapPage').then((m) => ({ default: m.RekapPage })));
+const RiwayatPage = lazy(() => import('./pages/RiwayatPage').then((m) => ({ default: m.RiwayatPage })));
+const AkunBackupPage = lazy(() => import('./pages/AkunBackupPage').then((m) => ({ default: m.AkunBackupPage })));
+const TeamCollabModal = lazy(() => import('./components/TeamCollabModal').then((m) => ({ default: m.TeamCollabModal })));
+const ProjectWizardModal = lazy(() => import('./components/ProjectWizardModal').then((m) => ({ default: m.ProjectWizardModal })));
+const ParameterBankModal = lazy(() => import('./components/ParameterBankModal').then((m) => ({ default: m.ParameterBankModal })));
+const ParameterBuilderModal = lazy(() => import('./components/ParameterBuilderModal').then((m) => ({ default: m.ParameterBuilderModal })));
+const PlantStatusModal = lazy(() => import('./components/PlantStatusModal').then((m) => ({ default: m.PlantStatusModal })));
 
 type TabKey = 'beranda' | 'input' | 'rekap' | 'riwayat' | 'akun';
 
 function AppContent() {
   const { showToast } = useToast();
   const [tab, setTab] = useState<TabKey>('beranda');
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+    try {
+      return localStorage.getItem('agronote_theme') === 'dark' ? 'dark' : 'light';
+    } catch {
+      return 'light';
+    }
+  });
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    try {
+      localStorage.setItem('agronote_theme', theme);
+    } catch {
+      // ignore storage errors
+    }
+  }, [theme]);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [splashVisible, setSplashVisible] = useState(true);
   const [projects, setProjects] = useState<ResearchProject[]>([]);
@@ -155,24 +182,7 @@ function AppContent() {
             showToast(`Dipulihkan: ${stats.projects} proyek, ${stats.entries} entri.`, 'success');
           } else {
             const res = await completeGoogleLoginWithToken(redirectResult.accessToken);
-            autoSyncService.clearDriveReauth();
-            await updateAppSettings({
-              localProfile: {
-                name: res.profile.name,
-                email: res.profile.email,
-                authProvider: 'google',
-                createdAt: new Date().toISOString(),
-              },
-              activeSurveyor: res.profile.name,
-              driveAutoBackup: true,
-              hasSeenOpening: true,
-            });
-            void identifyUserTelemetry(cfg.serverUrl || SYSTEM_CONFIG.serverUrl, {
-              deviceUserId: res.profile.email || res.profile.name,
-              name: res.profile.name,
-              email: res.profile.email,
-              authProvider: 'google',
-            });
+            await persistGoogleSessionAndTelemetry(cfg.serverUrl || SYSTEM_CONFIG.serverUrl, res.profile, true);
             await loadAll();
             if (res.restored.found) {
               showToast(`Login Google berhasil! ${res.restored.projects} proyek & ${res.restored.entries} entri dipulihkan.`, 'success');
@@ -385,7 +395,8 @@ function AppContent() {
         showSplashOnly
         githubRepo={settings.githubRepo || SYSTEM_CONFIG.githubRepo}
         defaultGoogleClientId={settings.googleClientId || SYSTEM_CONFIG.googleClientId}
-        onCreateLocalAccount={async () => {}}
+        onLoginAccount={async () => {}}
+        onRegisterAccount={async () => {}}
         onGoogleLogin={async () => {}}
         onJoinResearch={async () => {}}
       />
@@ -399,45 +410,46 @@ function AppContent() {
           showSplashOnly={false}
           githubRepo={settings.githubRepo || SYSTEM_CONFIG.githubRepo}
           defaultGoogleClientId={settings.googleClientId || SYSTEM_CONFIG.googleClientId}
-          onCreateLocalAccount={async (name, institution) => {
+          onLoginAccount={async (identifier, password) => {
+            const session = await loginAccount(settings.serverUrl || SYSTEM_CONFIG.serverUrl, {
+              identifier,
+              password,
+            });
             await handleUpdateSettings({
+              session,
               localProfile: {
-                name,
-                institution,
-                authProvider: 'local',
+                name: session.user.name,
+                username: session.user.username,
+                email: session.user.email,
+                institution: session.user.institution,
+                authProvider: 'server',
                 createdAt: new Date().toISOString(),
               },
-              activeSurveyor: name,
+              activeSurveyor: session.user.name,
               hasSeenOpening: true,
             });
-            void identifyUserTelemetry(settings.serverUrl || SYSTEM_CONFIG.serverUrl, {
-              deviceUserId: `local-${name.toLowerCase().replace(/[^a-z0-9]/g, '')}`,
-              name,
-              institution,
-              authProvider: 'local',
+            showToast(`Selamat datang kembali, ${session.user.name}!`, 'success');
+          }}
+          onRegisterAccount={async (payload) => {
+            const session = await registerAccount(settings.serverUrl || SYSTEM_CONFIG.serverUrl, payload);
+            await handleUpdateSettings({
+              session,
+              localProfile: {
+                name: session.user.name,
+                username: session.user.username,
+                email: session.user.email,
+                institution: session.user.institution,
+                authProvider: 'server',
+                createdAt: new Date().toISOString(),
+              },
+              activeSurveyor: session.user.name,
+              hasSeenOpening: true,
             });
-            showToast(`Selamat datang, ${name}!`, 'success');
+            showToast(`Akun terdaftar! Selamat datang, ${session.user.name}!`, 'success');
           }}
           onGoogleLogin={async (clientId) => {
             const res = await signInWithGoogleAndCollectSave(clientId, settings.serverUrl || SYSTEM_CONFIG.serverUrl);
-            autoSyncService.clearDriveReauth();
-            await handleUpdateSettings({
-              localProfile: {
-                name: res.profile.name,
-                email: res.profile.email,
-                authProvider: 'google',
-                createdAt: new Date().toISOString(),
-              },
-              activeSurveyor: res.profile.name,
-              driveAutoBackup: true,
-              hasSeenOpening: true,
-            });
-            void identifyUserTelemetry(settings.serverUrl || SYSTEM_CONFIG.serverUrl, {
-              deviceUserId: res.profile.email || res.profile.name,
-              name: res.profile.name,
-              email: res.profile.email,
-              authProvider: 'google',
-            });
+            await persistGoogleSessionAndTelemetry(settings.serverUrl || SYSTEM_CONFIG.serverUrl, res.profile, true);
             await loadAll();
             if (res.restored.found) {
               showToast(`Login Google berhasil! ${res.restored.projects} proyek & ${res.restored.entries} entri dipulihkan.`, 'success');
@@ -512,10 +524,21 @@ function AppContent() {
             <span className="badge badge--leaf">Tersinkron ✓</span>
           ) : null}
           <span className="badge badge--leaf">{activeUserDisplay.split(' ')[0]}</span>
+          <button
+            type="button"
+            className="btn btn--ghost btn--sm"
+            style={{ minHeight: 32, padding: '4px 8px' }}
+            onClick={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+            aria-label={theme === 'dark' ? 'Aktifkan Mode Terang' : 'Aktifkan Mode Gelap'}
+            title={theme === 'dark' ? 'Mode Terang' : 'Mode Gelap'}
+          >
+            {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+          </button>
         </div>
       </header>
 
       <main>
+        <Suspense fallback={<div className="page-container"><div className="card">Memuat...</div></div>}>
         {activeParam && activeProject ? (
           <FieldObservationView
             project={activeProject}
@@ -641,6 +664,7 @@ function AppContent() {
             onNotifyUpdateAvailable={(info) => setUpdateInfo(info)}
           />
         )}
+        </Suspense>
       </main>
 
       <nav className="bottom-nav" aria-label="Navigasi utama">
@@ -668,13 +692,15 @@ function AppContent() {
         </button>
         <button
           type="button"
-          className={`bottom-nav__btn ${tab === 'rekap' && !activeParam ? 'bottom-nav__btn--active' : ''}`}
+          className={`bottom-nav__btn bottom-nav__btn--center ${tab === 'rekap' && !activeParam ? 'bottom-nav__btn--active' : ''}`}
           onClick={() => {
             setActiveParamId(null);
             setTab('rekap');
           }}
         >
-          <FileSpreadsheet size={20} />
+          <span className="bottom-nav__center-orb">
+            <FileSpreadsheet size={21} />
+          </span>
           <span>Rekap</span>
         </button>
         <button
@@ -701,16 +727,17 @@ function AppContent() {
         </button>
       </nav>
 
-      <ProjectWizardModal
-        open={projectWizardOpen}
-        serverUrl={settings.serverUrl}
-        initialProject={editingProject}
-        onClose={() => {
-          setProjectWizardOpen(false);
-          setEditingProject(null);
-        }}
-        onSave={handleSaveProject}
-      />
+      <Suspense fallback={null}>
+        <ProjectWizardModal
+          open={projectWizardOpen}
+          serverUrl={settings.serverUrl}
+          initialProject={editingProject}
+          onClose={() => {
+            setProjectWizardOpen(false);
+            setEditingProject(null);
+          }}
+          onSave={handleSaveProject}
+        />
 
       <ParameterBankModal
         open={bankModalOpen}
@@ -771,17 +798,18 @@ function AppContent() {
         }}
       />
 
-      {activeProject && (
-        <PlantStatusModal
-          open={plantStatusOpen}
-          project={activeProject}
-          labelMode={settings.labelMode}
-          statuses={plantStatuses}
-          initialPlot={plantStatusInitial}
-          onClose={() => setPlantStatusOpen(false)}
-          onSaveStatus={handleSavePlantStatus}
-        />
-      )}
+        {activeProject && (
+          <PlantStatusModal
+            open={plantStatusOpen}
+            project={activeProject}
+            labelMode={settings.labelMode}
+            statuses={plantStatuses}
+            initialPlot={plantStatusInitial}
+            onClose={() => setPlantStatusOpen(false)}
+            onSaveStatus={handleSavePlantStatus}
+          />
+        )}
+      </Suspense>
 
       <UpdatePromptModal
         updateInfo={updateInfo}

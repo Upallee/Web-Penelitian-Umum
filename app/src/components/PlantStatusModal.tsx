@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { X } from 'lucide-react';
+import { Sprout, X } from 'lucide-react';
 import type { PlantStatusRecord, ResearchProject } from '../types/research';
 import {
   buildPlotCode,
@@ -41,6 +41,18 @@ export function PlantStatusModal({
 
   const plotCode = buildPlotCode(replication, treatmentCode);
   const existing = statuses.find((s) => s.plotCode === plotCode && s.sampleIndex === sampleIndex);
+
+  const historyList = statuses
+    .filter((s) => s.status !== 'normal')
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+
+  const handleQuickSulam = async (rec: PlantStatusRecord) => {
+    await onSaveStatus({
+      ...rec,
+      status: 'sulam',
+      updatedAt: new Date().toISOString(),
+    });
+  };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -146,6 +158,56 @@ export function PlantStatusModal({
             Simpan Status Tanaman
           </button>
         </form>
+
+        <div style={{ marginTop: 18, paddingTop: 14, borderTop: '1px solid var(--line)' }}>
+          <h3 className="section-title" style={{ marginBottom: 8 }}>
+            Riwayat Tanaman Mati &amp; Sulam ({historyList.length})
+          </h3>
+          {historyList.length === 0 ? (
+            <div className="field-hint">Belum ada tanaman yang ditandai mati atau sulam.</div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {historyList.map((rec) => (
+                <div
+                  key={rec.id}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 8,
+                    padding: '8px 10px',
+                    borderRadius: 'var(--radius-sm)',
+                    background: 'var(--surface-muted)',
+                    border: '1px solid var(--line)',
+                  }}
+                >
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontWeight: 700, fontSize: 13 }} className="mono">
+                      {rec.replication}-{formatTreatmentDisplay(rec.treatmentCode, project, labelMode)} • Sampel S{rec.sampleIndex}
+                    </div>
+                    <div className="field-hint">
+                      <span className={`badge ${rec.status === 'mati' ? 'badge--rust' : 'badge--leaf'}`} style={{ marginRight: 6 }}>
+                        {rec.status === 'mati' ? 'Mati' : 'Disulam'}
+                      </span>
+                      {rec.hstOccurred !== null ? `${rec.hstOccurred} HST` : ''}
+                      {rec.note ? ` • ${rec.note}` : ''}
+                    </div>
+                  </div>
+                  {rec.status === 'mati' && (
+                    <button
+                      type="button"
+                      className="btn btn--secondary btn--sm"
+                      style={{ flexShrink: 0 }}
+                      onClick={() => void handleQuickSulam(rec)}
+                    >
+                      <Sprout size={14} /> Sulam
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

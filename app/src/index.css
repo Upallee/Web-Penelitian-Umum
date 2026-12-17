@@ -26,6 +26,36 @@
   --radius-lg: 14px;
   --shadow-card: 0 1px 3px rgba(35, 40, 31, 0.06);
   --shadow-form: 0 4px 16px rgba(35, 40, 31, 0.09);
+  --topbar-bg: rgba(243, 244, 238, 0.94);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #121612;
+  --surface: #1B211B;
+  --surface-muted: #242C24;
+  --ink: #E8EDE6;
+  --ink-soft: #A3B09F;
+  --leaf: #4B9759;
+  --leaf-dark: #74C682;
+  --leaf-light: #1F3523;
+  --grain: #D4A145;
+  --grain-light: #312714;
+  --sky: #5FA2C8;
+  --sky-light: #192B36;
+  --rust: #DE785D;
+  --rust-light: #381F1A;
+  --soil: #A68A6E;
+  --soil-light: #2D251E;
+  --line: #2F392F;
+  --line-strong: #465346;
+  --shadow-card: 0 1px 4px rgba(0, 0, 0, 0.35);
+  --shadow-form: 0 6px 20px rgba(0, 0, 0, 0.45);
+  --topbar-bg: rgba(18, 22, 18, 0.92);
+}
+
+html {
+  scrollbar-gutter: stable;
 }
 
 * {
@@ -68,7 +98,7 @@ textarea {
   position: sticky;
   top: 0;
   z-index: 30;
-  background: rgba(243, 244, 238, 0.94);
+  background: var(--topbar-bg);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--line);
   padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
@@ -338,6 +368,45 @@ textarea {
 .bottom-nav__btn--active {
   color: var(--leaf-dark);
   background: var(--leaf-light);
+}
+
+.bottom-nav__btn--center {
+  position: relative;
+  overflow: visible;
+  gap: 2px;
+}
+
+.bottom-nav__center-orb {
+  width: 46px;
+  height: 46px;
+  border-radius: 999px;
+  background: var(--leaf);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: -18px;
+  border: 3px solid var(--surface);
+  box-shadow: 0 4px 12px rgba(45, 92, 54, 0.32);
+  transition: transform 120ms ease, background-color 140ms ease;
+}
+
+.bottom-nav__btn--center.bottom-nav__btn--active {
+  background: transparent;
+  color: var(--leaf-dark);
+}
+
+.bottom-nav__btn--center.bottom-nav__btn--active .bottom-nav__center-orb {
+  background: var(--leaf-dark);
+  transform: scale(1.06);
+}
+
+[data-theme="dark"] .bottom-nav__center-orb {
+  color: #101610;
+}
+
+[data-theme="dark"] .select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23E8EDE6' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
 }
 
 .badge {
