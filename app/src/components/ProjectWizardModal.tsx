@@ -293,11 +293,11 @@ export function ProjectWizardModal({ open, serverUrl, initialProject, onClose, o
     <div className="modal-backdrop" role="dialog" aria-modal="true">
       <div className="modal-sheet">
         <div className="section-header" style={{ marginBottom: 14 }}>
-          <h2 style={{ margin: 0, fontSize: 18 }}>
+          <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>
             {initialProject ? 'Edit Rancangan Penelitian' : 'Buat Penelitian Baru'}
           </h2>
-          <button type="button" className="btn btn--ghost btn--sm" onClick={onClose} aria-label="Tutup">
-            <X size={18} />
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Tutup">
+            <X size={16} />
           </button>
         </div>
 
@@ -357,10 +357,10 @@ export function ProjectWizardModal({ open, serverUrl, initialProject, onClose, o
 
           <div className="field-group">
             <label className="field-label">Rancangan Percobaan (RAKL)</label>
-            <div className="chip-row">
+            <div className="segmented segmented--2">
               <button
                 type="button"
-                className={`chip ${designType === 'RAKL_1F' ? 'chip--active' : ''}`}
+                className={`segmented__btn ${designType === 'RAKL_1F' ? 'active' : ''}`}
                 onClick={() => {
                   setDesignType('RAKL_1F');
                   regenerateLayout('RAKL_1F', factor1Levels, factor2Levels, replications);
@@ -370,7 +370,7 @@ export function ProjectWizardModal({ open, serverUrl, initialProject, onClose, o
               </button>
               <button
                 type="button"
-                className={`chip ${designType === 'RAKL_2F' ? 'chip--active' : ''}`}
+                className={`segmented__btn ${designType === 'RAKL_2F' ? 'active' : ''}`}
                 onClick={() => {
                   setDesignType('RAKL_2F');
                   regenerateLayout('RAKL_2F', factor1Levels, factor2Levels, replications);

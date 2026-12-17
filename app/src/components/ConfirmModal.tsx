@@ -29,18 +29,18 @@ export function ConfirmModal({
           >
             <AlertTriangle size={19} /> {title}
           </h2>
-          <button type="button" className="btn btn--ghost btn--sm" onClick={onCancel} aria-label="Tutup">
-            <X size={18} />
+          <button type="button" className="icon-btn" onClick={onCancel} aria-label="Tutup">
+            <X size={16} />
           </button>
         </div>
         <p style={{ margin: '0 0 16px', fontSize: 14, lineHeight: 1.55, color: 'var(--ink)' }}>
           {message}
         </p>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+        <div className="grid-2">
           <button type="button" className="btn btn--secondary" onClick={onCancel}>
             Batal
           </button>
-          <button type="button" className="btn btn--danger" onClick={onConfirm}>
+          <button type="button" className="btn btn--rust" onClick={onConfirm}>
             {confirmLabel}
           </button>
         </div>

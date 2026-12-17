@@ -75,9 +75,9 @@ export function PlantStatusModal({
     <div className="modal-backdrop" role="dialog" aria-modal="true">
       <div className="modal-sheet">
         <div className="section-header" style={{ marginBottom: 12 }}>
-          <h2 style={{ margin: 0, fontSize: 18 }}>Status Tanaman (Mati / Sulam)</h2>
-          <button type="button" className="btn btn--ghost btn--sm" onClick={onClose}>
-            <X size={18} />
+          <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>Status Tanaman (Mati / Sulam)</h2>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Tutup">
+            <X size={16} />
           </button>
         </div>
 

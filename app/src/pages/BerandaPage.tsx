@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { BookOpen, Calendar, Map as MapIcon, Plus, Sprout, UserCircle2, Users, X } from 'lucide-react';
+import { ArrowRight, BookOpen, Calendar, Plus, Sprout, UserCircle2, Users, X } from 'lucide-react';
 import type {
   ObservationEntry,
   ParameterCategory,
@@ -124,105 +124,145 @@ export function BerandaPage({
 
   const currentHst = calculateHst(activeProject.plantingDate, todayIso());
 
+  const totalExpected = categoryProgress.reduce((acc, c) => acc + c.expected, 0);
+  const totalFilled = categoryProgress.reduce((acc, c) => acc + c.filled, 0);
+  const overallPct = totalExpected > 0 ? Math.min(100, Math.round((totalFilled / totalExpected) * 100)) : 0;
+  const ringCircumference = 226.19;
+  const ringOffset = ringCircumference * (1 - overallPct / 100);
+
   return (
     <div className="page-container">
-      {/* Project switcher & quick toggles */}
-      <div className="card">
-        <div className="field-hint" style={{ marginBottom: 4 }}>
-          Penelitian Aktif • {activeProject.commodity}
-        </div>
-        <div style={{ display: 'flex', alignItems: 'stretch', gap: 8, marginBottom: 10 }}>
+      {/* Hero Bento Card */}
+      <div className="hero-bento">
+        <div className="hero-top-row">
           <select
-            className="select"
-            style={{ flex: 1, minWidth: 0, fontWeight: 700, height: 42 }}
+            className="hero-select"
             value={activeProject.id}
             onChange={(e) => onSelectProject(e.target.value)}
+            aria-label="Pilih Penelitian Aktif"
           >
             {projects.map((p) => (
-              <option key={p.id} value={p.id}>{p.name}</option>
+              <option key={p.id} value={p.id}>
+                {p.name} — {p.commodity}
+              </option>
             ))}
           </select>
           <button
             type="button"
-            className="btn btn--secondary"
-            style={{ minHeight: 42, height: 42, flexShrink: 0 }}
+            className="btn btn--glass btn--sm"
+            style={{ height: 40, flexShrink: 0 }}
             onClick={onOpenNewProject}
           >
-            <Plus size={16} /> Baru
+            <Plus size={15} /> Baru
           </button>
         </div>
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', justifyContent: 'space-between' }}>
+        <div className="hero-middle">
+          <div style={{ minWidth: 0 }}>
+            <div className="hero-hst-label">Umur Tanaman</div>
+            <div className="hero-hst-val mono">
+              {currentHst !== null ? (
+                <>
+                  {currentHst}
+                  <span className="hero-hst-unit">HST</span>
+                </>
+              ) : (
+                <span style={{ fontSize: 18 }}>Belum diatur</span>
+              )}
+            </div>
+            <label
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                marginTop: 8,
+                fontSize: 11.5,
+                color: 'rgba(255,255,255,0.82)',
+                cursor: 'pointer',
+              }}
+            >
+              <Calendar size={13} />
+              <span>Tanam:</span>
+              <input
+                type="date"
+                value={activeProject.plantingDate}
+                onChange={(e) => onUpdatePlantingDate(e.target.value)}
+                title="Tanggal Tanam"
+                style={{
+                  background: 'rgba(255,255,255,0.12)',
+                  border: '1px solid rgba(255,255,255,0.22)',
+                  borderRadius: 8,
+                  color: '#fff',
+                  padding: '2px 7px',
+                  fontSize: 11.5,
+                  fontFamily: 'var(--font-mono)',
+                }}
+              />
+            </label>
+          </div>
+
+          <div className="ring-wrap">
+            <svg className="ring-svg" viewBox="0 0 84 84" aria-hidden="true">
+              <circle className="ring-track" cx="42" cy="42" r="36" />
+              <circle
+                className="ring-fill"
+                cx="42"
+                cy="42"
+                r="36"
+                strokeDasharray={ringCircumference}
+                strokeDashoffset={ringOffset}
+              />
+            </svg>
+            <div className="ring-label">
+              <span className="ring-pct mono">{overallPct}%</span>
+              <span className="ring-sub mono">
+                {totalExpected > 0 ? `${totalFilled}/${totalExpected}` : `${entries.length} entri`}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="hero-actions">
+          <button type="button" className="btn btn--white" onClick={onNavigateInput}>
+            Mulai Input <ArrowRight size={15} />
+          </button>
+          <button type="button" className="btn btn--glass" onClick={onOpenTeamCollab}>
+            <Users size={15} /> {activeProject.collabCode || 'Tim / Kode'}
+          </button>
+        </div>
+
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button
             type="button"
-            className="btn btn--secondary btn--sm"
-            style={{ minHeight: 30, padding: '3px 10px', fontSize: 12 }}
+            className="btn btn--glass btn--sm"
+            style={{ height: 32, fontSize: 12 }}
             onClick={() => setKamusOpen(true)}
           >
             <BookOpen size={13} /> Kamus
           </button>
-
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              className="chip"
-              style={{ minHeight: 30, padding: '3px 10px', fontSize: 12 }}
-              onClick={onOpenTeamCollab}
-            >
-              <Users size={14} /> {activeProject.collabCode || 'Tim / Kode'}
-            </button>
-            <button
-              type="button"
-              className="chip"
-              style={{ minHeight: 30, padding: '3px 10px', fontSize: 12 }}
-              onClick={() => setSurveyorModalOpen(true)}
-            >
-              <UserCircle2 size={14} /> {activeSurveyor || 'Pilih Pencatat'}
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* HST & Quick CTA */}
-      <div className="card" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <Calendar size={20} color="var(--leaf)" />
-          <div>
-            <div style={{ fontSize: 12, color: 'var(--ink-soft)' }}>Umur Tanaman Saat Ini</div>
-            <div style={{ fontWeight: 700, fontSize: 17 }} className="mono">
-              {currentHst !== null ? `${currentHst} HST` : 'Tanggal tanam belum diisi'}
-            </div>
-          </div>
-        </div>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-          <input
-            type="date"
-            className="input"
-            style={{ width: 'auto', minHeight: 36, fontSize: 13 }}
-            value={activeProject.plantingDate}
-            onChange={(e) => onUpdatePlantingDate(e.target.value)}
-            title="Tanggal Tanam"
-          />
-          <button type="button" className="btn btn--primary btn--sm" onClick={onNavigateInput}>
-            <Sprout size={15} /> Mulai Input
+          <button
+            type="button"
+            className="btn btn--glass btn--sm"
+            style={{ height: 32, fontSize: 12 }}
+            onClick={() => setSurveyorModalOpen(true)}
+          >
+            <UserCircle2 size={13} /> {activeSurveyor || 'Pilih Pencatat'}
           </button>
         </div>
       </div>
 
-      {/* Progress cards */}
-      <div className="card">
-        <div className="section-header">
-          <h3 className="section-title">Progres Pengamatan ({parameters.length} Parameter)</h3>
-          <span className="badge badge--leaf">{entries.length} entri</span>
-        </div>
-        {categoryProgress.length === 0 ? (
-          <div className="field-hint">Belum ada parameter di penelitian ini. Buka tab Input untuk menambah parameter.</div>
-        ) : (
+      {/* Category Progress */}
+      {categoryProgress.length > 0 && (
+        <div className="card">
+          <div className="section-header">
+            <h3 className="section-title">Progres Pengamatan ({parameters.length} Parameter)</h3>
+            <span className="badge badge--leaf">{entries.length} entri</span>
+          </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             {categoryProgress.map((c) => (
               <div key={c.key}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 4 }}>
-                  <span style={{ fontWeight: 600 }}>{c.label}</span>
+                  <span style={{ fontWeight: 700 }}>{c.label}</span>
                   <span className="mono" style={{ fontSize: 12, color: 'var(--ink-soft)' }}>
                     {c.filled}/{c.expected} ({c.pct}%)
                   </span>
@@ -233,43 +273,42 @@ export function BerandaPage({
               </div>
             ))}
           </div>
-        )}
-      </div>
-
-      {/* Randomized Plot Layout (Denah Petak) */}
-      <div className="card">
-        <div style={{ marginBottom: 10 }}>
-          <h3 className="section-title" style={{ marginBottom: 2 }}>
-            <MapIcon size={15} /> DENAH PETAK LAPANGAN
-          </h3>
-          <div className="field-hint">Ketuk petak untuk input cepat</div>
         </div>
-        <div className="denah-scroll">
-          <div className="denah-grid">
-            {Object.entries(activeProject.plotLayout).map(([rep, codes]) => (
-              <div key={rep} className="denah-rep">
-                <div className="denah-rep__title">{rep}</div>
-                <div className="denah-plots">
-                  {codes.map((tCode, idx) => {
-                    const pCode = buildPlotCode(rep, tCode);
-                    const count = plotCompletionMap.get(pCode) || 0;
-                    const cls = count > 3 ? 'denah-plot-btn--done' : count > 0 ? 'denah-plot-btn--partial' : '';
-                    return (
-                      <button
-                        key={`${rep}-${tCode}-${idx}`}
-                        type="button"
-                        className={`denah-plot-btn ${cls}`}
-                        onClick={() => setSelectedPlotModal({ rep, treatmentCode: tCode })}
-                      >
-                        <span>{formatTreatmentDisplay(tCode, activeProject, labelMode)}</span>
-                        <span style={{ fontSize: 10, opacity: 0.75 }}>{count} data</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
+      )}
+
+      {/* Heatmap Denah Petak */}
+      <div className="card">
+        <div className="row-between" style={{ marginBottom: 4 }}>
+          <div>
+            <h3 className="section-title" style={{ marginBottom: 2 }}>
+              DENAH PETAK LAPANGAN
+            </h3>
+            <div className="field-hint">Ketuk petak untuk input cepat</div>
           </div>
+          <span className="badge badge--leaf">{entries.length} entri</span>
+        </div>
+        <div className="heatmap-grid">
+          {Object.entries(activeProject.plotLayout).map(([rep, codes]) => (
+            <div key={rep} className="rep-col">
+              <div className="rep-col__title">{rep}</div>
+              {codes.map((tCode, idx) => {
+                const pCode = buildPlotCode(rep, tCode);
+                const count = plotCompletionMap.get(pCode) || 0;
+                const cls = count > 3 ? 'plot-pill--done' : count > 0 ? 'plot-pill--partial' : '';
+                return (
+                  <button
+                    key={`${rep}-${tCode}-${idx}`}
+                    type="button"
+                    className={`plot-pill ${cls}`}
+                    onClick={() => setSelectedPlotModal({ rep, treatmentCode: tCode })}
+                  >
+                    <span>{formatTreatmentDisplay(tCode, activeProject, labelMode)}</span>
+                    <span style={{ fontSize: 9.5, opacity: 0.72 }}>{count} data</span>
+                  </button>
+                );
+              })}
+            </div>
+          ))}
         </div>
       </div>
 

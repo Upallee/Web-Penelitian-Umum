@@ -58,7 +58,7 @@ export function InputPage({
 
   return (
     <div className="page-container">
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+      <div className="grid-2">
         <button type="button" className="btn btn--primary" onClick={onOpenBank}>
           <BookMarked size={16} /> Bank Template
         </button>
@@ -68,18 +68,20 @@ export function InputPage({
       </div>
 
       <div
-        className="card"
-        style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, cursor: 'pointer' }}
+        className="card card--tap"
+        style={{ background: 'var(--rust-soft)', borderColor: 'rgba(194, 78, 54, 0.28)' }}
         onClick={onOpenPlantStatus}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1 }}>
-          <HeartCrack size={20} color="var(--rust)" style={{ flexShrink: 0 }} />
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontWeight: 700, fontSize: 15 }}>Status Tanaman (Mati / Sulam)</div>
-            <div className="field-hint">Tandai sampel mati agar dilewati saat input</div>
+        <div className="row-between">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1 }}>
+            <HeartCrack size={20} color="var(--rust)" style={{ flexShrink: 0 }} />
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontWeight: 800, fontSize: 14.5 }}>Status Tanaman (Mati / Sulam)</div>
+              <div className="field-hint">Tandai sampel mati &amp; kelola sulam dari riwayat</div>
+            </div>
           </div>
+          <span className="badge badge--rust">{deadCount} tercatat</span>
         </div>
-        <span className="badge badge--rust">{deadCount} tercatat</span>
       </div>
 
       {parameters.length === 0 ? (
@@ -106,42 +108,53 @@ export function InputPage({
                         ? totalPlots * slots
                         : null;
 
+                  const pct = total ? Math.min(100, Math.round((filled / total) * 100)) : 0;
+
                   return (
-                    <div key={param.id} className="card" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <div
-                        style={{ flex: 1, minWidth: 0, cursor: 'pointer' }}
-                        onClick={() => onSelectParameter(param.id)}
-                      >
-                        <div style={{ fontWeight: 700, fontSize: 15 }}>{param.name}</div>
-                        <div className="field-hint">
-                          {param.scope === 'per_sampel' ? 'Per sampel' : param.scope === 'per_petak' ? 'Per petak' : 'Global'}
-                          {param.unit ? ` • ${param.unit}` : ''}
-                          {param.scheduleMode === 'hst' && param.hstSchedule.length > 0
-                            ? ` • ${param.hstSchedule.join('/')} HST`
-                            : ''}
+                    <div key={param.id} className="card card--tap">
+                      <div className="row-between" style={{ marginBottom: total ? 10 : 0 }}>
+                        <div
+                          style={{ flex: 1, minWidth: 0, cursor: 'pointer' }}
+                          onClick={() => onSelectParameter(param.id)}
+                        >
+                          <div style={{ fontWeight: 800, fontSize: 15 }}>{param.name}</div>
+                          <div className="field-hint mono">
+                            {param.scope === 'per_sampel' ? 'Per sampel' : param.scope === 'per_petak' ? 'Per petak' : 'Global'}
+                            {param.unit ? ` • ${param.unit}` : ''}
+                            {param.scheduleMode === 'hst' && param.hstSchedule.length > 0
+                              ? ` • ${param.hstSchedule.join('/')} HST`
+                              : ''}
+                          </div>
+                        </div>
+
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+                          <span className={`badge ${grp.badgeClass}`}>
+                            {total ? `${filled}/${total}` : `${filled}`}
+                          </span>
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            onClick={() => onEditParameter(param)}
+                            title="Edit parameter"
+                          >
+                            <Pencil size={14} />
+                          </button>
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            style={{ color: 'var(--rust)' }}
+                            onClick={() => setConfirmParam({ id: param.id, name: param.name, filled })}
+                            title="Hapus parameter"
+                          >
+                            <Trash2 size={14} />
+                          </button>
                         </div>
                       </div>
-
-                      <span className={`badge ${grp.badgeClass}`}>
-                        {total ? `${filled}/${total}` : `${filled}`}
-                      </span>
-                      <button
-                        type="button"
-                        className="btn btn--ghost btn--sm"
-                        onClick={() => onEditParameter(param)}
-                        title="Edit parameter"
-                      >
-                        <Pencil size={15} />
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn--ghost btn--sm"
-                        style={{ color: 'var(--rust)' }}
-                        onClick={() => setConfirmParam({ id: param.id, name: param.name, filled })}
-                        title="Hapus parameter"
-                      >
-                        <Trash2 size={15} />
-                      </button>
+                      {total !== null && (
+                        <div className="progress-track" onClick={() => onSelectParameter(param.id)}>
+                          <div className="progress-fill" style={{ width: `${pct}%` }} />
+                        </div>
+                      )}
                     </div>
                   );
                 })}

@@ -2,9 +2,9 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Capacitor } from '@capacitor/core';
 import { registerSW } from 'virtual:pwa-register';
 import {
+  BarChart3,
   ClipboardList,
   Clock,
-  FileSpreadsheet,
   Home,
   Moon,
   Settings,
@@ -45,6 +45,7 @@ import {
   type UpdateAvailableInfo,
 } from './services/appUpdater';
 import { ToastProvider, useToast } from './components/Toast';
+import { BrandMark } from './components/BrandMark';
 import { OpeningScreen } from './components/OpeningScreen';
 import { UpdatePromptModal } from './components/UpdatePromptModal';
 import { FieldObservationView } from './components/FieldObservationView';
@@ -502,12 +503,14 @@ function AppContent() {
   return (
     <div className="app-shell">
       <header className="top-bar">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-          <img
-            src="/logo.png"
-            alt="AgroNote"
-            style={{ width: 32, height: 32, borderRadius: 8, objectFit: 'contain', background: '#fff', border: '1px solid var(--line)', padding: 2, flexShrink: 0 }}
-          />
+        <div
+          className="brand-cluster"
+          onClick={() => {
+            setActiveParamId(null);
+            setTab('beranda');
+          }}
+        >
+          <BrandMark />
           <div className="top-bar__brand">
             <span className="top-bar__eyebrow">AgroNote</span>
             <h1 className="top-bar__title">
@@ -517,22 +520,30 @@ function AppContent() {
         </div>
         <div className="top-bar__actions">
           {syncSnapshot.status === 'syncing' ? (
-            <span className="badge badge--sky">Sinkron...</span>
+            <span className="sync-pill">
+              <span className="sync-dot" />
+              <span className="sync-text">Sinkron...</span>
+            </span>
           ) : syncSnapshot.status === 'queued' ? (
-            <span className="badge badge--grain">Antre Offline</span>
+            <span className="sync-pill sync-pill--warn">
+              <span className="sync-dot" />
+              <span className="sync-text">Antre Offline</span>
+            </span>
           ) : syncSnapshot.status === 'synced' ? (
-            <span className="badge badge--leaf">Tersinkron ✓</span>
+            <span className="sync-pill">
+              <span className="sync-dot" />
+              <span className="sync-text">Tersinkron</span>
+            </span>
           ) : null}
           <span className="badge badge--leaf">{activeUserDisplay.split(' ')[0]}</span>
           <button
             type="button"
-            className="btn btn--ghost btn--sm"
-            style={{ minHeight: 32, padding: '4px 8px' }}
+            className="icon-btn"
             onClick={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
             aria-label={theme === 'dark' ? 'Aktifkan Mode Terang' : 'Aktifkan Mode Gelap'}
             title={theme === 'dark' ? 'Mode Terang' : 'Mode Gelap'}
           >
-            {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+            {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
           </button>
         </div>
       </header>
@@ -667,65 +678,67 @@ function AppContent() {
         </Suspense>
       </main>
 
-      <nav className="bottom-nav" aria-label="Navigasi utama">
-        <button
-          type="button"
-          className={`bottom-nav__btn ${tab === 'beranda' && !activeParam ? 'bottom-nav__btn--active' : ''}`}
-          onClick={() => {
-            setActiveParamId(null);
-            setTab('beranda');
-          }}
-        >
-          <Home size={20} />
-          <span>Beranda</span>
-        </button>
-        <button
-          type="button"
-          className={`bottom-nav__btn ${tab === 'input' || activeParam ? 'bottom-nav__btn--active' : ''}`}
-          onClick={() => {
-            setActiveParamId(null);
-            setTab('input');
-          }}
-        >
-          <ClipboardList size={20} />
-          <span>Input</span>
-        </button>
-        <button
-          type="button"
-          className={`bottom-nav__btn bottom-nav__btn--center ${tab === 'rekap' && !activeParam ? 'bottom-nav__btn--active' : ''}`}
-          onClick={() => {
-            setActiveParamId(null);
-            setTab('rekap');
-          }}
-        >
-          <span className="bottom-nav__center-orb">
-            <FileSpreadsheet size={21} />
-          </span>
-          <span>Rekap</span>
-        </button>
-        <button
-          type="button"
-          className={`bottom-nav__btn ${tab === 'riwayat' && !activeParam ? 'bottom-nav__btn--active' : ''}`}
-          onClick={() => {
-            setActiveParamId(null);
-            setTab('riwayat');
-          }}
-        >
-          <Clock size={20} />
-          <span>Riwayat</span>
-        </button>
-        <button
-          type="button"
-          className={`bottom-nav__btn ${tab === 'akun' && !activeParam ? 'bottom-nav__btn--active' : ''}`}
-          onClick={() => {
-            setActiveParamId(null);
-            setTab('akun');
-          }}
-        >
-          <Settings size={20} />
-          <span>Akun</span>
-        </button>
-      </nav>
+      <div className="dock-wrapper">
+        <nav className="floating-dock" aria-label="Navigasi utama">
+          <button
+            type="button"
+            className={`dock-btn ${tab === 'beranda' && !activeParam ? 'active' : ''}`}
+            onClick={() => {
+              setActiveParamId(null);
+              setTab('beranda');
+            }}
+          >
+            <Home size={18} />
+            <span>Beranda</span>
+          </button>
+          <button
+            type="button"
+            className={`dock-btn ${tab === 'input' || activeParam ? 'active' : ''}`}
+            onClick={() => {
+              setActiveParamId(null);
+              setTab('input');
+            }}
+          >
+            <ClipboardList size={18} />
+            <span>Input</span>
+          </button>
+          <button
+            type="button"
+            className={`dock-btn dock-btn--center ${tab === 'rekap' && !activeParam ? 'active' : ''}`}
+            onClick={() => {
+              setActiveParamId(null);
+              setTab('rekap');
+            }}
+          >
+            <span className="dock-orb">
+              <BarChart3 size={20} />
+            </span>
+            <span>Rekap</span>
+          </button>
+          <button
+            type="button"
+            className={`dock-btn ${tab === 'riwayat' && !activeParam ? 'active' : ''}`}
+            onClick={() => {
+              setActiveParamId(null);
+              setTab('riwayat');
+            }}
+          >
+            <Clock size={18} />
+            <span>Riwayat</span>
+          </button>
+          <button
+            type="button"
+            className={`dock-btn ${tab === 'akun' && !activeParam ? 'active' : ''}`}
+            onClick={() => {
+              setActiveParamId(null);
+              setTab('akun');
+            }}
+          >
+            <Settings size={18} />
+            <span>Akun</span>
+          </button>
+        </nav>
+      </div>
 
       <Suspense fallback={null}>
         <ProjectWizardModal

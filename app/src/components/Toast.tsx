@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useState } from 'react';
+import { AlertTriangle, Check, Info } from 'lucide-react';
 
 type ToastKind = 'success' | 'warning' | 'error' | 'info';
 
@@ -31,7 +32,14 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       <div className="toast-stack" aria-live="polite">
         {toasts.map((t) => (
           <div key={t.id} className={`toast toast--${t.kind}`}>
-            {t.message}
+            {t.kind === 'error' || t.kind === 'warning' ? (
+              <AlertTriangle size={15} style={{ flexShrink: 0 }} />
+            ) : t.kind === 'success' ? (
+              <Check size={15} style={{ color: '#34D399', flexShrink: 0 }} />
+            ) : (
+              <Info size={15} style={{ color: '#34D399', flexShrink: 0 }} />
+            )}
+            <span>{t.message}</span>
           </div>
         ))}
       </div>

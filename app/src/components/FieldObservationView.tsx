@@ -482,8 +482,10 @@ export function FieldObservationView({
           )}
 
           <div className="field-hint" style={{ marginTop: 10 }}>
-            Target aktif: <strong className="mono">{replication}-{formatTreatmentDisplay(treatmentCode, project, labelMode)}</strong>
-            {parameter.scope === 'per_sampel' ? ` • Sampel ${sampleIndex}` : ''}
+            <span className="badge badge--leaf">
+              Target aktif: {replication}-{formatTreatmentDisplay(treatmentCode, project, labelMode)}
+              {parameter.scope === 'per_sampel' ? ` • Sampel ${sampleIndex}` : ''}
+            </span>
             {existingEntry ? ' (Sudah ada data — menyimpan akan memperbarui)' : ''}
           </div>
         </div>
@@ -569,15 +571,24 @@ export function FieldObservationView({
               </div>
             ))}
             {subCount > 1 && (
-              <div className="field-hint">
-                Rata-rata otomatis:{' '}
-                <strong className="mono">
-                  {(() => {
-                    const nums = subValues.map((s) => parseFloat(s)).filter((n) => !Number.isNaN(n));
-                    return nums.length ? (nums.reduce((a, b) => a + b, 0) / nums.length).toFixed(parameter.decimals ?? 2) : '—';
-                  })()}{' '}
-                  {parameter.unit}
-                </strong>
+              <div
+                className="card"
+                style={{
+                  background: 'var(--leaf-soft)',
+                  borderColor: 'rgba(63, 125, 74, 0.28)',
+                  padding: '12px 14px',
+                }}
+              >
+                <div className="row-between">
+                  <span style={{ fontWeight: 700, fontSize: 13 }}>Rata-rata otomatis</span>
+                  <strong className="mono" style={{ fontSize: 16, fontWeight: 800, color: 'var(--leaf)' }}>
+                    {(() => {
+                      const nums = subValues.map((s) => parseFloat(s)).filter((n) => !Number.isNaN(n));
+                      return nums.length ? (nums.reduce((a, b) => a + b, 0) / nums.length).toFixed(parameter.decimals ?? 2) : '—';
+                    })()}{' '}
+                    {parameter.unit}
+                  </strong>
+                </div>
               </div>
             )}
           </div>

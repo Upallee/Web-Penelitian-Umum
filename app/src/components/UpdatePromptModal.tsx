@@ -74,17 +74,17 @@ export function UpdatePromptModal({ updateInfo, updating, onUpdateNow, onLater }
     <div className="modal-backdrop" role="dialog" aria-modal="true">
       <div className="modal-sheet">
         <div className="section-header" style={{ marginBottom: 10 }}>
-          <h2 style={{ margin: 0, fontSize: 18, display: 'flex', alignItems: 'center', gap: 8 }}>
+          <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 8 }}>
             <Sparkles size={19} color="var(--leaf)" /> Pembaruan Tersedia
           </h2>
           <button
             type="button"
-            className="btn btn--ghost btn--sm"
+            className="icon-btn"
             onClick={onLater}
             disabled={downloading}
             aria-label="Tutup"
           >
-            <X size={18} />
+            <X size={16} />
           </button>
         </div>
 

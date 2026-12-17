@@ -1,0 +1,592 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>AgroNote — Standalone UI Kit & Screen Preview</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wght@0,400;0,500;0,600;0,700;1,400&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #F3F4EE;
+      --surface: #FFFFFF;
+      --surface-muted: #F9FAF6;
+      --ink: #23281F;
+      --ink-soft: #5C6355;
+      --leaf: #3F7D4A;
+      --leaf-dark: #2D5C36;
+      --leaf-light: #EAF3EC;
+      --grain: #B8862F;
+      --grain-light: #FDF3E3;
+      --sky: #3E6E8C;
+      --sky-light: #E6EFF5;
+      --rust: #A84B32;
+      --rust-light: #FAEAE6;
+      --soil: #735B43;
+      --soil-light: #F3ECE5;
+      --line: #DCDFD3;
+      --line-strong: #B8BCAD;
+      --font-body: 'Archivo', system-ui, -apple-system, sans-serif;
+      --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --shadow-card: 0 1px 3px rgba(35, 40, 31, 0.06);
+      --shadow-form: 0 4px 16px rgba(35, 40, 31, 0.09);
+      --topbar-bg: rgba(243, 244, 238, 0.94);
+    }
+
+    [data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #121612;
+      --surface: #1B211B;
+      --surface-muted: #242C24;
+      --ink: #E8EDE6;
+      --ink-soft: #A3B09F;
+      --leaf: #4B9759;
+      --leaf-dark: #74C682;
+      --leaf-light: #1F3523;
+      --grain: #D4A145;
+      --grain-light: #312714;
+      --sky: #5FA2C8;
+      --sky-light: #192B36;
+      --rust: #DE785D;
+      --rust-light: #381F1A;
+      --soil: #A68A6E;
+      --soil-light: #2D251E;
+      --line: #2F392F;
+      --line-strong: #465346;
+      --shadow-card: 0 1px 4px rgba(0, 0, 0, 0.35);
+      --shadow-form: 0 6px 20px rgba(0, 0, 0, 0.45);
+      --topbar-bg: rgba(18, 22, 18, 0.92);
+    }
+
+    html { scrollbar-gutter: stable; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-body);
+      font-size: 15px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    button, input, select, textarea { font-family: inherit; }
+    .mono { font-family: var(--font-mono); }
+
+    .app-shell {
+      min-height: 100dvh;
+      max-width: 760px;
+      margin: 0 auto;
+      overflow-x: hidden;
+      padding-bottom: calc(84px + env(safe-area-inset-bottom));
+    }
+
+    .top-bar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: var(--topbar-bg);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--line);
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .top-bar__brand { display: flex; flex-direction: column; min-width: 0; }
+    .top-bar__eyebrow {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--leaf);
+    }
+    .top-bar__title {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .top-bar__actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+
+    .page-container { padding: 14px 16px; display: flex; flex-direction: column; gap: 14px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      box-shadow: var(--shadow-card);
+    }
+    .card--highlight { border-color: var(--leaf); box-shadow: var(--shadow-form); }
+    .section-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+    .section-title {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink-soft);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 40px;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn--sm { min-height: 34px; padding: 5px 10px; font-size: 13px; }
+    .btn--full { width: 100%; min-height: 46px; }
+    .btn--primary { background: var(--leaf); color: #fff; }
+    .btn--secondary { background: var(--surface); color: var(--ink); border-color: var(--line-strong); }
+    .btn--ghost { background: transparent; color: var(--ink-soft); }
+    .btn--danger { background: var(--rust-light); color: var(--rust); border-color: rgba(168, 75, 50, 0.28); }
+
+    .chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      min-height: 36px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--line-strong);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .chip--active { background: var(--leaf); border-color: var(--leaf); color: #fff; }
+
+    .field-group { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
+    .field-label { font-size: 13px; font-weight: 600; color: var(--ink); }
+    .field-hint { font-size: 12px; color: var(--ink-soft); }
+
+    .input, .select {
+      width: 100%;
+      min-height: 42px;
+      padding: 9px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--line-strong);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 15px;
+    }
+    .select {
+      appearance: none;
+      -webkit-appearance: none;
+      padding-right: 36px;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2323281F' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 14px center;
+      background-size: 15px 15px;
+    }
+    [data-theme="dark"] .select {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23E8EDE6' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .badge--leaf { background: var(--leaf-light); color: var(--leaf-dark); }
+    .badge--rust { background: var(--rust-light); color: var(--rust); }
+
+    .progress-track { width: 100%; height: 8px; background: var(--surface-muted); border-radius: 999px; overflow: hidden; border: 1px solid var(--line); }
+    .progress-fill { height: 100%; border-radius: 999px; background: var(--leaf); }
+
+    .denah-scroll { overflow-x: auto; padding-bottom: 6px; }
+    .denah-grid { display: flex; flex-direction: column; gap: 10px; }
+    .denah-rep { background: var(--surface-muted); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 10px; }
+    .denah-rep__title { font-size: 12px; font-weight: 700; color: var(--ink-soft); margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.04em; }
+    .denah-plots { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; }
+    .denah-plot-btn {
+      min-height: 44px;
+      padding: 6px 4px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--line-strong);
+      background: var(--surface);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+    }
+    .denah-plot-btn--done { background: var(--leaf-light); border-color: var(--leaf); color: var(--leaf-dark); }
+    .denah-plot-btn--partial { background: var(--grain-light); border-color: var(--grain); color: var(--grain); }
+
+    .table-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); }
+    .data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .data-table th, .data-table td { padding: 8px 10px; border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); text-align: left; white-space: nowrap; }
+    .data-table th { background: var(--surface-muted); font-weight: 700; color: var(--ink-soft); font-size: 12px; }
+
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 760px;
+      z-index: 40;
+      background: var(--surface);
+      border-top: 1px solid var(--line);
+      padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 4px;
+    }
+    .bottom-nav__btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      min-height: 52px;
+      border: none;
+      background: transparent;
+      color: var(--ink-soft);
+      font-size: 11px;
+      font-weight: 600;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+    }
+    .bottom-nav__btn--active { color: var(--leaf-dark); background: var(--leaf-light); }
+    .bottom-nav__btn--center { position: relative; overflow: visible; gap: 2px; }
+    .bottom-nav__center-orb {
+      width: 46px;
+      height: 46px;
+      border-radius: 999px;
+      background: var(--leaf);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: -18px;
+      border: 3px solid var(--surface);
+      box-shadow: 0 4px 12px rgba(45, 92, 54, 0.32);
+    }
+    .bottom-nav__btn--center.bottom-nav__btn--active { background: transparent; color: var(--leaf-dark); }
+    .bottom-nav__btn--center.bottom-nav__btn--active .bottom-nav__center-orb { background: var(--leaf-dark); transform: scale(1.06); }
+
+    .screen { display: none; }
+    .screen.active { display: block; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="top-bar">
+      <div class="top-bar__brand">
+        <span class="top-bar__eyebrow">AgroNote UI Preview</span>
+        <h1 class="top-bar__title" id="top-title">Beranda</h1>
+      </div>
+      <div class="top-bar__actions">
+        <button type="button" class="chip" style="min-height:30px;padding:3px 10px;font-size:12px;" onclick="showScreen('auth')">Auth Screen</button>
+        <span class="badge badge--leaf">Tersinkron ✓</span>
+        <span class="badge badge--leaf">Hafiz</span>
+        <button type="button" class="btn btn--ghost btn--sm" onclick="toggleTheme()" title="Toggle Dark Mode">🌓</button>
+      </div>
+    </header>
+
+    <main>
+      <!-- SCREEN: AUTH (LOGIN / SIGN-UP) -->
+      <section id="screen-auth" class="screen">
+        <div class="page-container" style="max-width:480px;margin:16px auto;">
+          <div class="card" style="padding:20px 18px;">
+            <div style="margin-bottom:14px;">
+              <h2 style="margin:0;font-size:21px;">Masuk ke AgroNote</h2>
+              <div class="field-hint">Catat data lahan lebih cepat, offline-first, &amp; siap ekspor Excel.</div>
+            </div>
+            <div class="chip-row" style="margin-bottom:14px;justify-content:center;">
+              <button type="button" class="chip chip--active" onclick="toggleAuthMode('login', this)">Login</button>
+              <button type="button" class="chip" onclick="toggleAuthMode('signup', this)">Daftar Akun</button>
+              <button type="button" class="chip" onclick="toggleAuthMode('join', this)">Gabung Tim</button>
+            </div>
+            <div id="auth-login">
+              <div class="field-group">
+                <label class="field-label">Username atau Email *</label>
+                <input class="input" placeholder="Mis. hafiz_agro atau email@kampus.ac.id" />
+              </div>
+              <div class="field-group">
+                <label class="field-label">Password *</label>
+                <input type="password" class="input" placeholder="Masukkan password" />
+              </div>
+              <button type="button" class="btn btn--primary btn--full" onclick="showScreen('beranda')">Login</button>
+              <div style="text-align:center;margin:12px 0;font-size:13px;color:var(--ink-soft);">
+                Belum punya akun? <a href="#signup" style="color:var(--leaf-dark);font-weight:700;">Daftar akun</a>
+              </div>
+              <button type="button" class="btn btn--secondary btn--full" onclick="showScreen('beranda')">Masuk dengan Google</button>
+            </div>
+            <div id="auth-signup" style="display:none;">
+              <div class="field-group"><label class="field-label">Nama Lengkap *</label><input class="input" placeholder="Mis. Hafiz Naufal" /></div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                <div class="field-group"><label class="field-label">Username *</label><input class="input mono" placeholder="hafiz_agro" /></div>
+                <div class="field-group"><label class="field-label">Instansi</label><input class="input" placeholder="Kampus / Lembaga" /></div>
+              </div>
+              <div class="field-group"><label class="field-label">Email *</label><input class="input" placeholder="email@contoh.com" /></div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                <div class="field-group"><label class="field-label">Password *</label><input type="password" class="input" /></div>
+                <div class="field-group"><label class="field-label">Konfirmasi Password *</label><input type="password" class="input" /></div>
+              </div>
+              <button type="button" class="btn btn--primary btn--full" onclick="showScreen('beranda')">Daftar Akun</button>
+            </div>
+            <div id="auth-join" style="display:none;">
+              <div class="field-group"><label class="field-label">Kode Penelitian *</label><input class="input mono" placeholder="AGRO-7K4M" /></div>
+              <div class="field-group"><label class="field-label">Nama Anda *</label><input class="input" placeholder="Mis. Budi" /></div>
+              <button type="button" class="btn btn--primary btn--full" onclick="showScreen('beranda')">Gabung ke Penelitian</button>
+            </div>
+            <div style="display:flex;flex-direction:column;align-items:center;margin-top:16px;gap:10px;text-align:center;">
+              <a href="#" class="btn btn--secondary btn--sm" style="text-decoration:none;">Install App</a>
+              <div class="field-hint" style="display:flex;gap:14px;">
+                <a href="#" style="color:var(--leaf-dark);">Privacy Policy</a>
+                <a href="#" style="color:var(--leaf-dark);">Terms of Service</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SCREEN: BERANDA -->
+      <section id="screen-beranda" class="screen active">
+        <div class="page-container">
+          <div class="card">
+            <div class="field-hint" style="margin-bottom:4px;">Penelitian Aktif • Cabai Merah</div>
+            <div style="display:flex;align-items:stretch;gap:8px;margin-bottom:10px;">
+              <select class="select" style="flex:1;min-width:0;font-weight:700;height:42px;">
+                <option>Uji POC &amp; Varietas Cabai 2026</option>
+                <option>Respon Kedelai Terhadap Pupuk Hayati</option>
+              </select>
+              <button type="button" class="btn btn--secondary" style="min-height:42px;height:42px;flex-shrink:0;">+ Baru</button>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;">
+              <button type="button" class="btn btn--secondary btn--sm" style="min-height:30px;padding:3px 10px;font-size:12px;">Kamus</button>
+              <div style="display:flex;gap:6px;">
+                <button type="button" class="chip" style="min-height:30px;padding:3px 10px;font-size:12px;">AGRO-4X9K</button>
+                <button type="button" class="chip" style="min-height:30px;padding:3px 10px;font-size:12px;">Hafiz</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+            <div>
+              <div style="font-size:12px;color:var(--ink-soft);">Umur Tanaman Saat Ini</div>
+              <div style="font-weight:700;font-size:17px;" class="mono">21 HST</div>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <input type="date" class="input" style="width:auto;min-height:36px;font-size:13px;" value="2026-11-26" />
+              <button type="button" class="btn btn--primary btn--sm" onclick="showScreen('input')">Mulai Input</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="section-header">
+              <h3 class="section-title">Progres Pengamatan (3 Parameter)</h3>
+              <span class="badge badge--leaf">64 entri</span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:10px;">
+              <div>
+                <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px;">
+                  <span style="font-weight:600;">Pertumbuhan</span>
+                  <span class="mono" style="font-size:12px;color:var(--ink-soft);">48/72 (67%)</span>
+                </div>
+                <div class="progress-track"><div class="progress-fill" style="width:67%;"></div></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div style="margin-bottom:10px;">
+              <h3 class="section-title" style="margin-bottom:2px;">DENAH PETAK LAPANGAN</h3>
+              <div class="field-hint">Ketuk petak untuk input cepat</div>
+            </div>
+            <div class="denah-grid">
+              <div class="denah-rep">
+                <div class="denah-rep__title">U1</div>
+                <div class="denah-plots">
+                  <button type="button" class="denah-plot-btn denah-plot-btn--done"><span>V1P0</span><span style="font-size:10px;opacity:.75;">4 data</span></button>
+                  <button type="button" class="denah-plot-btn denah-plot-btn--partial"><span>V2P1</span><span style="font-size:10px;opacity:.75;">2 data</span></button>
+                  <button type="button" class="denah-plot-btn"><span>V1P2</span><span style="font-size:10px;opacity:.75;">0 data</span></button>
+                  <button type="button" class="denah-plot-btn denah-plot-btn--done"><span>V2P0</span><span style="font-size:10px;opacity:.75;">4 data</span></button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SCREEN: INPUT -->
+      <section id="screen-input" class="screen">
+        <div class="page-container">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <button type="button" class="btn btn--primary">Bank Template</button>
+            <button type="button" class="btn btn--secondary">+ Parameter Baru</button>
+          </div>
+          <div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+            <div>
+              <div style="font-weight:700;font-size:15px;">Status Tanaman (Mati / Sulam)</div>
+              <div class="field-hint">Tandai sampel mati &amp; kelola sulam dari riwayat</div>
+            </div>
+            <span class="badge badge--rust">1 tercatat</span>
+          </div>
+          <h3 class="section-title">Pertumbuhan</h3>
+          <div class="card" style="display:flex;align-items:center;gap:8px;">
+            <div style="flex:1;">
+              <div style="font-weight:700;font-size:15px;">Tinggi Tanaman</div>
+              <div class="field-hint">Per sampel • cm • 14/21/28 HST</div>
+            </div>
+            <span class="badge badge--leaf">36/72</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- SCREEN: REKAP -->
+      <section id="screen-rekap" class="screen">
+        <div class="page-container">
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+              <h2 style="margin:0;font-size:17px;">Rekap &amp; Tabulasi Data</h2>
+              <button type="button" class="btn btn--primary btn--sm">Export to Excel</button>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
+              <button type="button" class="chip chip--active" style="justify-content:center;white-space:nowrap;">Per Ulangan &amp; Rekap</button>
+              <button type="button" class="chip" style="justify-content:center;white-space:nowrap;">Data Mentah</button>
+            </div>
+            <div class="field-group" style="margin-bottom:0;">
+              <label class="field-label">Parameter</label>
+              <select class="select"><option>Tinggi Tanaman (cm)</option></select>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="section-header" style="margin-bottom:8px;">
+              <h3 class="section-title" style="margin:0;">Rekap Semua Ulangan — Tinggi Tanaman</h3>
+              <button type="button" class="btn btn--secondary btn--sm">Salin</button>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead><tr><th>Varietas</th><th>Pupuk</th><th>U1</th><th>U2</th><th>U3</th><th>Jumlah</th><th>Rata-rata</th></tr></thead>
+                <tbody>
+                  <tr><td class="mono">V1</td><td class="mono">P0</td><td class="mono">22.5</td><td class="mono">23.1</td><td class="mono">21.9</td><td class="mono"><strong>67.5</strong></td><td class="mono"><strong>22.5</strong></td></tr>
+                  <tr><td class="mono">V1</td><td class="mono">P1</td><td class="mono">26.4</td><td class="mono">27.0</td><td class="mono">25.8</td><td class="mono"><strong>79.2</strong></td><td class="mono"><strong>26.4</strong></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SCREEN: RIWAYAT -->
+      <section id="screen-riwayat" class="screen">
+        <div class="page-container">
+          <div class="card">
+            <h2 style="margin:0 0 8px;font-size:17px;">Riwayat Pengamatan (64)</h2>
+            <select class="select"><option>Semua Parameter</option></select>
+          </div>
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+              <div>
+                <div style="font-weight:700;font-size:15px;">Tinggi Tanaman (21 HST)</div>
+                <div class="field-hint mono">U1-V1P1 • Sampel 1 • 2026-12-17 • Hafiz</div>
+              </div>
+              <span class="badge badge--leaf">26.4 cm</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SCREEN: AKUN -->
+      <section id="screen-akun" class="screen">
+        <div class="page-container">
+          <div class="card">
+            <div class="section-header">
+              <h2 style="margin:0;font-size:17px;">Profil Peneliti</h2>
+              <span class="badge badge--leaf">Google Aktif</span>
+            </div>
+            <div class="card" style="background:var(--leaf-light);border-color:var(--leaf);">
+              <div style="font-weight:700;font-size:16px;">Hafiz Naufal</div>
+              <div class="field-hint">hafiz@kampus.ac.id</div>
+            </div>
+          </div>
+          <div class="card">
+            <h2 style="margin:0 0 10px;font-size:17px;">Backup &amp; Pemulihan Data</h2>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <button type="button" class="btn btn--secondary">Ekspor Backup</button>
+              <button type="button" class="btn btn--secondary">Impor Backup</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <nav class="bottom-nav" aria-label="Navigasi utama">
+      <button type="button" class="bottom-nav__btn bottom-nav__btn--active" data-tab="beranda" onclick="showScreen('beranda')"><span>🏠</span><span>Beranda</span></button>
+      <button type="button" class="bottom-nav__btn" data-tab="input" onclick="showScreen('input')"><span>📋</span><span>Input</span></button>
+      <button type="button" class="bottom-nav__btn bottom-nav__btn--center" data-tab="rekap" onclick="showScreen('rekap')">
+        <span class="bottom-nav__center-orb">📊</span>
+        <span>Rekap</span>
+      </button>
+      <button type="button" class="bottom-nav__btn" data-tab="riwayat" onclick="showScreen('riwayat')"><span>🕒</span><span>Riwayat</span></button>
+      <button type="button" class="bottom-nav__btn" data-tab="akun" onclick="showScreen('akun')"><span>⚙️</span><span>Akun</span></button>
+    </nav>
+  </div>
+
+  <script>
+    const titles = {
+      auth: 'Masuk / Daftar',
+      beranda: 'Beranda',
+      input: 'Parameter & Input',
+      rekap: 'Rekap Data',
+      riwayat: 'Riwayat',
+      akun: 'Akun & Backup'
+    };
+    function showScreen(name) {
+      document.querySelectorAll('.screen').forEach(el => el.classList.remove('active'));
+      document.getElementById('screen-' + name).classList.add('active');
+      document.getElementById('top-title').textContent = titles[name] || 'AgroNote';
+      document.querySelectorAll('.bottom-nav__btn').forEach(btn => {
+        btn.classList.toggle('bottom-nav__btn--active', btn.dataset.tab === name);
+      });
+    }
+    function toggleAuthMode(mode, btn) {
+      ['login', 'signup', 'join'].forEach(m => {
+        document.getElementById('auth-' + m).style.display = m === mode ? 'block' : 'none';
+      });
+      btn.parentElement.querySelectorAll('.chip').forEach(c => c.classList.remove('chip--active'));
+      btn.classList.add('chip--active');
+    }
+    function toggleTheme() {
+      const root = document.documentElement;
+      root.setAttribute('data-theme', root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+    }
+  </script>
+</body>
+</html>

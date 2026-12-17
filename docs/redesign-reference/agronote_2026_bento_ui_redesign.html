@@ -1,0 +1,1612 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>AgroNote — Catatan Penelitian &amp; Praktikum Agronomi</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #F3F4EE;
+      --bg-ambient: radial-gradient(circle at 18% 0%, rgba(63, 125, 74, 0.08), transparent 45%),
+                    radial-gradient(circle at 86% 8%, rgba(184, 134, 47, 0.08), transparent 40%);
+      --surface: #FFFFFF;
+      --surface-elevated: #FAFBF8;
+      --surface-muted: #ECEEE7;
+      --ink: #18201A;
+      --ink-soft: #566258;
+      --ink-faint: #849086;
+
+      --forest: #2C4A2E;
+      --leaf: #3F7D4A;
+      --leaf-bright: #34D399;
+      --leaf-soft: rgba(63, 125, 74, 0.11);
+      --gold: #B8862F;
+      --gold-soft: rgba(184, 134, 47, 0.13);
+      --rust: #C24E36;
+      --rust-soft: rgba(194, 78, 54, 0.11);
+
+      --hero-bg: linear-gradient(135deg, #213A23 0%, #2C4A2E 52%, #192E1B 100%);
+      --border: #E2E5DA;
+      --border-strong: #CBD0C0;
+
+      --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+      --radius-sm: 12px;
+      --radius-md: 16px;
+      --radius-lg: 20px;
+      --radius-xl: 24px;
+      --radius-pill: 999px;
+
+      --shadow-sm: 0 2px 8px rgba(24, 32, 26, 0.04);
+      --shadow-card: 0 4px 20px -2px rgba(24, 32, 26, 0.05), 0 1px 2px rgba(24, 32, 26, 0.03);
+      --shadow-hero: 0 16px 38px -10px rgba(25, 46, 27, 0.42);
+      --shadow-dock: 0 14px 36px -6px rgba(24, 32, 26, 0.18), 0 0 0 1px rgba(24, 32, 26, 0.06);
+
+      --topbar-bg: rgba(243, 244, 238, 0.82);
+      --dock-bg: rgba(255, 255, 255, 0.88);
+      --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2318201A' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+      --chevron-light: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23FFFFFF' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+      --spring: cubic-bezier(0.22, 1, 0.36, 1);
+      --spring-right: cubic-bezier(0.19, 1, 0.22, 1);
+    }
+
+    [data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #0E120F;
+      --bg-ambient: radial-gradient(circle at 18% 0%, rgba(52, 211, 153, 0.08), transparent 45%),
+                    radial-gradient(circle at 86% 8%, rgba(217, 162, 66, 0.07), transparent 40%);
+      --surface: #161C17;
+      --surface-elevated: #1C241E;
+      --surface-muted: #212A22;
+      --ink: #EDF2EE;
+      --ink-soft: #9CA99E;
+      --ink-faint: #677569;
+
+      --leaf: #4B9E5C;
+      --leaf-soft: rgba(75, 158, 92, 0.16);
+      --gold: #DFAA4E;
+      --gold-soft: rgba(223, 170, 78, 0.16);
+      --rust: #EA7A61;
+      --rust-soft: rgba(234, 122, 97, 0.16);
+
+      --border: #283129;
+      --border-strong: #39463B;
+
+      --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.35);
+      --shadow-card: 0 8px 28px rgba(0, 0, 0, 0.4);
+      --shadow-hero: 0 18px 42px -10px rgba(0, 0, 0, 0.72);
+      --shadow-dock: 0 16px 40px -6px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.09);
+
+      --topbar-bg: rgba(14, 18, 15, 0.82);
+      --dock-bg: rgba(22, 28, 23, 0.88);
+      --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23EDF2EE' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    }
+
+    *, *::before, *::after { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html { scrollbar-gutter: stable; scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg);
+      background-image: var(--bg-ambient);
+      background-attachment: fixed;
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 14.5px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 0.25s var(--spring), color 0.25s var(--spring);
+    }
+    button, input, select, textarea { font-family: inherit; color: inherit; }
+    .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+    svg.icon {
+      width: 18px; height: 18px;
+      stroke: currentColor; fill: none;
+      stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round;
+      flex-shrink: 0;
+    }
+    svg.icon-sm { width: 15px; height: 15px; }
+    svg.icon-lg { width: 22px; height: 22px; }
+
+    /* Shell & Top Bar */
+    .app-shell {
+      min-height: 100dvh;
+      max-width: 760px;
+      margin: 0 auto;
+      position: relative;
+      overflow-x: clip;
+      padding-bottom: calc(108px + env(safe-area-inset-bottom));
+    }
+
+    .top-bar {
+      position: sticky; top: 0; z-index: 30;
+      background: var(--topbar-bg);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-bottom: 1px solid var(--border);
+      padding: 11px 16px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .brand-cluster { display: flex; align-items: center; gap: 10px; min-width: 0; cursor: pointer; }
+    .top-bar__actions {
+      display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex-shrink: 0;
+      margin-left: auto;
+    }
+
+    @keyframes fadeUpSpring {
+      from { opacity: 0; transform: translateY(10px) scale(0.985); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @keyframes popSpring {
+      0% { opacity: 0; transform: translateY(6px) scale(0.92); }
+      60% { opacity: 1; transform: translateY(-2px) scale(1.03); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @keyframes iconBounce {
+      0% { transform: scale(1); }
+      40% { transform: scale(1.22) translateY(-2px); }
+      70% { transform: scale(0.94); }
+      100% { transform: scale(1); }
+    }
+
+    @keyframes heroShimmer {
+      0% { transform: translateX(-120%) skewX(-18deg); }
+      55%, 100% { transform: translateX(220%) skewX(-18deg); }
+    }
+
+    .right-anim {
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-end;
+      margin-left: auto;
+      transform-origin: center;
+      animation: popSpring 0.34s var(--spring) both;
+    }
+
+    .sync-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 6px 10px; border-radius: var(--radius-pill);
+      background: var(--leaf-soft); color: var(--leaf);
+      font-size: 11px; font-weight: 700; white-space: nowrap;
+    }
+    .sync-dot {
+      width: 7px; height: 7px; border-radius: 50%; background: var(--leaf);
+      animation: pulseRing 2.2s ease-out infinite;
+    }
+    @keyframes pulseRing {
+      0% { box-shadow: 0 0 0 0 rgba(63, 125, 74, 0.55); }
+      70% { box-shadow: 0 0 0 6px rgba(63, 125, 74, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(63, 125, 74, 0); }
+    }
+    @media (max-width: 440px) {
+      .sync-pill .sync-text { display: none; }
+      .sync-pill { padding: 8px; }
+    }
+
+    .pill-btn, .icon-btn {
+      height: 34px; border-radius: var(--radius-pill);
+      border: 1px solid var(--border-strong);
+      background: var(--surface); color: var(--ink);
+      display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      font-size: 12px; font-weight: 700; cursor: pointer;
+      transition: transform 0.14s var(--spring), background-color 0.18s ease;
+    }
+    .pill-btn { padding: 0 11px; }
+    .icon-btn { width: 34px; }
+    .pill-btn:active, .icon-btn:active { transform: scale(0.93); }
+
+    /* Screens */
+    .page-container { padding: 15px 16px; display: flex; flex-direction: column; gap: 13px; }
+    .screen { display: none; transform-origin: center top; }
+    .screen.active { display: block; animation: screenIn 0.34s var(--spring) both; }
+    @keyframes screenIn {
+      from { opacity: 0; transform: translateY(10px) scale(0.988); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    /* Staggered entrance for cards & list items */
+    .screen.active .page-container > * {
+      animation: fadeUpSpring 0.42s var(--spring) both;
+    }
+    .screen.active .page-container > *:nth-child(1) { animation-delay: 0.02s; }
+    .screen.active .page-container > *:nth-child(2) { animation-delay: 0.06s; }
+    .screen.active .page-container > *:nth-child(3) { animation-delay: 0.10s; }
+    .screen.active .page-container > *:nth-child(4) { animation-delay: 0.14s; }
+    .screen.active .page-container > *:nth-child(5) { animation-delay: 0.18s; }
+    .screen.active .page-container > *:nth-child(6) { animation-delay: 0.22s; }
+    .screen.active .page-container > *:nth-child(7) { animation-delay: 0.26s; }
+
+    /* Bento Cards */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      box-shadow: var(--shadow-card);
+      transition: transform 0.2s var(--spring), border-color 0.2s ease, box-shadow 0.22s ease;
+    }
+    .card--tap { cursor: pointer; }
+    .card--tap:hover { border-color: var(--leaf); transform: translateY(-1px); box-shadow: 0 10px 26px -6px rgba(24, 32, 26, 0.09); }
+    .card--tap:active { transform: scale(0.982); }
+
+    /* Hero Bento Card */
+    .hero-bento {
+      background: var(--hero-bg);
+      color: #FFFFFF;
+      border-radius: var(--radius-xl);
+      padding: 20px 18px;
+      box-shadow: var(--shadow-hero);
+      position: relative; overflow: hidden;
+      display: flex; flex-direction: column; gap: 16px;
+    }
+    .hero-bento::before {
+      content: ''; position: absolute; inset: 0;
+      background-image: linear-gradient(rgba(255,255,255,0.04) 1px, transparent 1px),
+                        linear-gradient(90deg, rgba(255,255,255,0.04) 1px, transparent 1px);
+      background-size: 26px 26px; pointer-events: none;
+    }
+    .hero-bento::after {
+      content: ''; position: absolute; top: 0; left: 0; width: 45%; height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(110, 231, 183, 0.14), transparent);
+      pointer-events: none;
+      animation: heroShimmer 7s ease-in-out infinite;
+    }
+    .hero-bento > * { position: relative; z-index: 1; }
+    .hero-top-row { display: flex; gap: 8px; align-items: center; }
+    .hero-select {
+      flex: 1; min-width: 0; height: 40px; padding: 0 34px 0 12px;
+      border-radius: 12px; border: 1px solid rgba(255,255,255,0.2);
+      background-color: rgba(255,255,255,0.1);
+      color: #FFFFFF; font-size: 13.5px; font-weight: 700;
+      appearance: none; -webkit-appearance: none;
+      background-image: var(--chevron-light); background-repeat: no-repeat;
+      background-position: right 11px center; background-size: 15px 15px; outline: none;
+    }
+    .hero-select option { background: #213A23; color: #FFFFFF; }
+    .hero-middle { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+    .hero-hst-label { font-size: 11px; font-weight: 700; color: rgba(255,255,255,0.72); text-transform: uppercase; letter-spacing: 0.08em; }
+    .hero-hst-val { font-size: 46px; font-weight: 800; line-height: 1; letter-spacing: -0.04em; margin-top: 4px; display: flex; align-items: baseline; gap: 6px; }
+    .hero-hst-unit { font-size: 16px; font-weight: 700; color: #6EE7B7; }
+
+    .ring-wrap { position: relative; width: 92px; height: 92px; flex-shrink: 0; }
+    .ring-svg { width: 92px; height: 92px; transform: rotate(-90deg); }
+    .ring-track { fill: none; stroke: rgba(255,255,255,0.15); stroke-width: 8; }
+    .ring-fill {
+      fill: none; stroke: #34D399; stroke-width: 8; stroke-linecap: round;
+      stroke-dasharray: 226.19; stroke-dashoffset: 74.64;
+      transition: stroke-dashoffset 0.7s var(--spring);
+    }
+    .ring-label { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    .ring-pct { font-size: 18px; font-weight: 800; line-height: 1; }
+    .ring-sub { font-size: 10px; color: rgba(255,255,255,0.74); margin-top: 2px; }
+
+    .hero-actions { display: grid; grid-template-columns: 1.4fr 1fr; gap: 9px; }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      height: 44px; padding: 0 15px; border-radius: 13px;
+      border: 1px solid transparent; font-size: 13.5px; font-weight: 700;
+      cursor: pointer; white-space: nowrap;
+      transition: transform 0.14s var(--spring), background-color 0.18s ease;
+    }
+    .btn:active { transform: scale(0.96); }
+    .btn--sm { height: 36px; padding: 0 12px; font-size: 12.5px; border-radius: 10px; }
+    .btn--full { width: 100%; height: 46px; font-size: 14px; }
+    .btn--primary { background: var(--forest); color: #FFFFFF; box-shadow: 0 6px 14px -4px rgba(44, 74, 46, 0.35); }
+    [data-theme="dark"] .btn--primary { background: var(--leaf); }
+    .btn--white { background: #FFFFFF; color: #192E1B; }
+    .btn--glass { background: rgba(255,255,255,0.13); color: #FFFFFF; border-color: rgba(255,255,255,0.22); }
+    .btn--secondary { background: var(--surface); color: var(--ink); border-color: var(--border-strong); }
+    .btn--soft { background: var(--surface-muted); color: var(--ink); }
+    .btn--rust { background: var(--rust-soft); color: var(--rust); border-color: rgba(194,78,54,0.25); }
+
+    /* Inputs & Selects */
+    .field-group { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
+    .field-label { font-size: 12.5px; font-weight: 700; color: var(--ink); }
+    .field-hint { font-size: 11.5px; color: var(--ink-soft); }
+    .input, .select, .textarea {
+      width: 100%; height: 43px; padding: 0 13px; border-radius: 12px;
+      border: 1px solid var(--border-strong); background: var(--surface-elevated);
+      color: var(--ink); font-size: 14px; outline: none;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+    .textarea { height: 74px; padding: 10px 13px; resize: vertical; }
+    .input:focus, .select:focus, .textarea:focus {
+      border-color: var(--leaf); background: var(--surface);
+      box-shadow: 0 0 0 3px var(--leaf-soft);
+    }
+    .select {
+      appearance: none; -webkit-appearance: none; padding-right: 34px;
+      background-image: var(--chevron); background-repeat: no-repeat;
+      background-position: right 11px center; background-size: 15px 15px;
+    }
+
+    /* Segmented & Chips */
+    .segmented {
+      display: grid; background: var(--surface-muted); padding: 4px;
+      border-radius: 13px; gap: 4px; border: 1px solid var(--border);
+    }
+    .segmented--2 { grid-template-columns: repeat(2, 1fr); }
+    .segmented--3 { grid-template-columns: repeat(3, 1fr); }
+    .segmented__btn {
+      height: 36px; border: none; border-radius: 9px; background: transparent;
+      color: var(--ink-soft); font-size: 12.5px; font-weight: 700; cursor: pointer;
+      transition: all 0.2s var(--spring); white-space: nowrap;
+    }
+    .segmented__btn.active { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-sm); }
+
+    .chip-row { display: flex; flex-wrap: wrap; gap: 7px; }
+    .chip {
+      min-height: 36px; padding: 0 13px; border-radius: var(--radius-pill);
+      border: 1px solid var(--border-strong); background: var(--surface);
+      color: var(--ink); font-size: 12.5px; font-weight: 700; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 5px;
+      transition: all 0.16s var(--spring);
+    }
+    .chip:active { transform: scale(0.94); }
+    .chip.active { background: var(--leaf); border-color: var(--leaf); color: #FFFFFF; }
+    .chip--mono { font-family: var(--font-mono); min-width: 48px; justify-content: center; }
+
+    /* Badges & Progress */
+    .badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 3px 9px; border-radius: var(--radius-pill);
+      font-size: 11px; font-weight: 700; font-family: var(--font-mono);
+      white-space: nowrap; flex-shrink: 0;
+    }
+    .badge--leaf { background: var(--leaf-soft); color: var(--leaf); }
+    .badge--gold { background: var(--gold-soft); color: var(--gold); }
+    .badge--rust { background: var(--rust-soft); color: var(--rust); }
+
+    .eyebrow {
+      font-size: 11px; font-weight: 800; text-transform: uppercase;
+      letter-spacing: 0.08em; color: var(--ink-soft);
+      display: flex; align-items: center; gap: 6px;
+    }
+    .progress-track { width: 100%; height: 8px; background: var(--surface-muted); border-radius: var(--radius-pill); overflow: hidden; }
+    .progress-fill { height: 100%; border-radius: var(--radius-pill); background: linear-gradient(90deg, var(--forest), var(--leaf)); transition: width 0.5s var(--spring); }
+
+    /* Heatmap Denah */
+    .heatmap-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; margin-top: 10px; }
+    .rep-col {
+      background: var(--surface-elevated); border: 1px solid var(--border);
+      border-radius: 14px; padding: 9px; display: flex; flex-direction: column; gap: 6px;
+    }
+    .rep-col__title { font-size: 11px; font-weight: 800; color: var(--ink-soft); text-align: center; letter-spacing: 0.05em; }
+    .plot-pill {
+      padding: 7px 6px; border-radius: 9px; border: 1px solid var(--border-strong);
+      background: var(--surface); font-family: var(--font-mono); font-size: 11.5px; font-weight: 700;
+      text-align: center; cursor: pointer;
+      transition: transform 0.16s var(--spring), box-shadow 0.18s ease, border-color 0.18s ease;
+    }
+    .plot-pill:hover { transform: translateY(-1px); box-shadow: 0 4px 10px rgba(24, 32, 26, 0.08); }
+    .plot-pill:active { transform: scale(0.92); }
+    .plot-pill--done { background: var(--leaf-soft); border-color: rgba(63,125,74,0.3); color: var(--leaf); }
+    .plot-pill--partial { background: var(--gold-soft); border-color: rgba(184,134,47,0.32); color: var(--gold); }
+
+    /* Factor rows */
+    .factor-box {
+      background: var(--surface-elevated); border: 1px solid var(--border);
+      border-radius: 14px; padding: 12px; margin-bottom: 12px;
+    }
+    .level-row { display: grid; grid-template-columns: 64px 1fr 38px; gap: 7px; margin-top: 7px; align-items: center; }
+
+    /* Stepper */
+    .stepper-row { display: grid; grid-template-columns: 50px 1fr 50px; gap: 8px; align-items: center; }
+    .stepper-btn {
+      height: 48px; border-radius: 12px; border: 1px solid var(--border-strong);
+      background: var(--surface-muted); color: var(--ink);
+      display: flex; align-items: center; justify-content: center; cursor: pointer;
+      transition: transform 0.12s var(--spring), background-color 0.15s ease;
+    }
+    .stepper-btn:active { transform: scale(0.92); background: var(--leaf-soft); color: var(--leaf); }
+    .stepper-input { height: 48px; text-align: center; font-size: 20px; font-weight: 800; }
+
+    /* Tables */
+    .table-scroll { overflow-x: auto; border: 1px solid var(--border); border-radius: 14px; }
+    .data-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    .data-table th, .data-table td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+    .data-table th { background: var(--surface-muted); font-size: 11px; font-weight: 800; color: var(--ink-soft); text-transform: uppercase; }
+    .data-table th:first-child, .data-table td:first-child { position: sticky; left: 0; background: var(--surface); z-index: 2; box-shadow: 1px 0 0 var(--border); }
+    .data-table th:first-child { background: var(--surface-muted); z-index: 3; }
+    .data-table tbody tr:last-child td { border-bottom: none; }
+    .num { text-align: right; }
+    .col-hi { background: var(--leaf-soft) !important; color: var(--leaf); font-weight: 700; }
+
+    /* Settings Category Rows */
+    .cat-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 14px; border-radius: 16px; background: var(--surface);
+      border: 1px solid var(--border); cursor: pointer; text-align: left; width: 100%;
+      box-shadow: var(--shadow-sm);
+      transition: transform 0.14s var(--spring), border-color 0.18s ease;
+    }
+    .cat-row:hover { border-color: var(--leaf); }
+    .cat-row:active { transform: scale(0.985); }
+    .cat-icon {
+      width: 42px; height: 42px; border-radius: 13px;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+
+    /* Fullscreen Modal Sheet */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 60;
+      background: rgba(14, 18, 15, 0.52); backdrop-filter: blur(5px);
+      display: none; align-items: flex-end; justify-content: center;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-sheet {
+      width: 100%; max-width: 680px; max-height: 92dvh;
+      background: var(--bg); border-top-left-radius: 26px; border-top-right-radius: 26px;
+      border: 1px solid var(--border); display: flex; flex-direction: column;
+      overflow: hidden; animation: sheetUp 0.28s var(--spring) both;
+    }
+    @keyframes sheetUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+    .modal-head {
+      padding: 14px 18px; background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .modal-body { padding: 16px 18px 28px; overflow-y: auto; flex: 1; }
+
+    /* Floating Frosted-Glass Pill Bottom Nav */
+    .dock-wrapper {
+      position: fixed; bottom: calc(14px + env(safe-area-inset-bottom));
+      left: 50%; transform: translateX(-50%);
+      width: calc(100% - 26px); max-width: 520px; z-index: 40;
+    }
+    .floating-dock {
+      background: var(--dock-bg); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+      border-radius: var(--radius-pill); padding: 6px 8px;
+      box-shadow: var(--shadow-dock);
+      display: grid; grid-template-columns: repeat(5, 1fr); align-items: center; gap: 2px;
+    }
+    .dock-btn {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+      height: 50px; border: none; border-radius: var(--radius-pill);
+      background: transparent; color: var(--ink-soft); font-size: 10.5px; font-weight: 700;
+      cursor: pointer; transition: all 0.22s var(--spring);
+    }
+    .dock-btn.active { color: var(--leaf); background: var(--leaf-soft); }
+    .dock-btn.active svg.icon { animation: iconBounce 0.42s var(--spring); }
+    .dock-btn:active { transform: scale(0.92); }
+    .dock-btn--center { background: transparent !important; height: 54px; }
+    .dock-orb {
+      width: 48px; height: 48px; border-radius: 50%; background: var(--hero-bg); color: #FFFFFF;
+      display: flex; align-items: center; justify-content: center;
+      margin-top: -18px; border: 3px solid var(--bg);
+      box-shadow: 0 8px 20px -2px rgba(44, 74, 46, 0.48);
+      transition: transform 0.2s var(--spring);
+    }
+    .dock-btn--center.active .dock-orb { transform: translateY(-3px) scale(1.06); }
+
+    /* Toast */
+    .toast-wrap {
+      position: fixed; top: 72px; left: 50%; transform: translateX(-50%);
+      z-index: 90; display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+    }
+    .toast {
+      background: #18201A; color: #FFFFFF; padding: 10px 15px; border-radius: var(--radius-pill);
+      font-size: 12.5px; font-weight: 700; display: flex; align-items: center; gap: 7px;
+      box-shadow: 0 10px 26px rgba(0,0,0,0.25); animation: popSpring 0.3s var(--spring) both;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+    [data-theme="dark"] .toast { background: #EDF2EE; color: #0E120F; }
+
+    /* Helpers */
+    .row-between { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .row-between > :last-child { margin-left: auto; flex-shrink: 0; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .avatar-lg {
+      width: 48px; height: 48px; border-radius: 15px; background: var(--hero-bg);
+      color: #FFFFFF; font-weight: 800; font-size: 16px;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .check-row { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .check-row input { width: 18px; height: 18px; accent-color: var(--leaf); }
+  </style>
+</head>
+<body>
+
+  <div class="toast-wrap" id="toast-wrap"></div>
+
+  <div class="app-shell">
+    <!-- TOP BAR -->
+    <header class="top-bar">
+      <div class="brand-cluster" onclick="showScreen('beranda')">
+        <div class="brand-mark">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            <rect x="2.5" y="2.5" width="19" height="19" rx="5" stroke="#FFF" stroke-opacity="0.32" stroke-width="1.5"/>
+            <path d="M12 2.5V21.5M2.5 12H21.5" stroke="#FFF" stroke-opacity="0.18" stroke-width="1"/>
+            <path d="M12 18.5V11" stroke="#F3F4EE" stroke-width="2" stroke-linecap="round"/>
+            <path d="M12 12.8C12 9.4 14.8 7 18.2 7C18.2 10.6 15.6 12.8 12 12.8Z" fill="#34D399"/>
+            <path d="M12 14.5C12 11.4 9.5 9.2 6.5 9.2C6.5 12.2 8.8 14.5 12 14.5Z" fill="#E6B65C"/>
+          </svg>
+        </div>
+        <div>
+          <span class="top-bar__eyebrow">AgroNote</span>
+          <h1 class="top-bar__title" id="top-title">Beranda</h1>
+        </div>
+      </div>
+
+      <div class="top-bar__actions">
+        <button type="button" class="pill-btn" onclick="showScreen('auth')">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+          Auth
+        </button>
+        <span class="sync-pill"><span class="sync-dot"></span><span class="sync-text">Tersinkron</span></span>
+        <button type="button" class="icon-btn" id="theme-btn" onclick="toggleTheme()" aria-label="Ganti tema"></button>
+      </div>
+    </header>
+
+    <main>
+      <!-- ====================================================
+           1. LOGIN / AUTH SCREEN
+      ==================================================== -->
+      <section id="screen-auth" class="screen">
+        <div class="page-container" style="max-width:460px;margin:12px auto;">
+          <div class="card" style="padding:22px 18px;">
+            <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;">
+              <div class="brand-mark" style="width:46px;height:46px;border-radius:14px;">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                  <rect x="2.5" y="2.5" width="19" height="19" rx="5" stroke="#FFF" stroke-opacity="0.32" stroke-width="1.5"/>
+                  <path d="M12 2.5V21.5M2.5 12H21.5" stroke="#FFF" stroke-opacity="0.18" stroke-width="1"/>
+                  <path d="M12 18.5V11" stroke="#F3F4EE" stroke-width="2" stroke-linecap="round"/>
+                  <path d="M12 12.8C12 9.4 14.8 7 18.2 7C18.2 10.6 15.6 12.8 12 12.8Z" fill="#34D399"/>
+                  <path d="M12 14.5C12 11.4 9.5 9.2 6.5 9.2C6.5 12.2 8.8 14.5 12 14.5Z" fill="#E6B65C"/>
+                </svg>
+              </div>
+              <div>
+                <h2 style="margin:0;font-size:20px;font-weight:800;letter-spacing:-0.02em;">Masuk ke AgroNote</h2>
+                <div class="field-hint">Catat data lahan lebih cepat, offline-first, &amp; siap ekspor Excel.</div>
+              </div>
+            </div>
+
+            <div class="segmented segmented--3" style="margin-bottom:16px;">
+              <button type="button" class="segmented__btn active" onclick="toggleAuthTab('login', this)">Login</button>
+              <button type="button" class="segmented__btn" onclick="toggleAuthTab('signup', this)">Daftar Akun</button>
+              <button type="button" class="segmented__btn" onclick="toggleAuthTab('join', this)">Gabung Tim</button>
+            </div>
+
+            <div id="auth-login">
+              <div class="field-group">
+                <label class="field-label">Username atau Email *</label>
+                <input class="input" placeholder="Mis. hafiz_agro atau email@kampus.ac.id" />
+              </div>
+              <div class="field-group">
+                <label class="field-label">Password *</label>
+                <input type="password" class="input" placeholder="Masukkan password" />
+              </div>
+              <button type="button" class="btn btn--primary btn--full" onclick="showScreen('beranda'); showToast('Berhasil masuk ke AgroNote')">Login</button>
+              <div style="text-align:center;margin:12px 0;font-size:12px;color:var(--ink-soft);">atau</div>
+              <button type="button" class="btn btn--secondary btn--full" onclick="showScreen('beranda'); showToast('Masuk dengan Google berhasil')">
+                <svg width="16" height="16" viewBox="0 0 24 24">
+                  <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                  <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                  <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+                  <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+                </svg>
+                Masuk dengan Google
+              </button>
+            </div>
+
+            <div id="auth-signup" style="display:none;">
+              <div class="field-group"><label class="field-label">Nama Lengkap *</label><input class="input" placeholder="Mis. Naufal Fadhil Hafizh" /></div>
+              <div class="grid-2">
+                <div class="field-group"><label class="field-label">Username *</label><input class="input mono" placeholder="hafiz_agro" /></div>
+                <div class="field-group"><label class="field-label">Instansi</label><input class="input" placeholder="Kampus / Lembaga" /></div>
+              </div>
+              <div class="field-group"><label class="field-label">Email *</label><input class="input" placeholder="email@contoh.com" /></div>
+              <div class="grid-2">
+                <div class="field-group"><label class="field-label">Password *</label><input type="password" class="input" /></div>
+                <div class="field-group"><label class="field-label">Konfirmasi *</label><input type="password" class="input" /></div>
+              </div>
+              <button type="button" class="btn btn--primary btn--full" onclick="showScreen('beranda'); showToast('Akun berhasil dibuat')">Daftar Akun</button>
+            </div>
+
+            <div id="auth-join" style="display:none;">
+              <div class="field-group"><label class="field-label">Kode Penelitian *</label><input class="input mono" placeholder="AGRO-7K4M" /></div>
+              <div class="field-group"><label class="field-label">Nama Anda *</label><input class="input" placeholder="Mis. Budi" /></div>
+              <button type="button" class="btn btn--primary btn--full" onclick="showScreen('beranda'); showToast('Berhasil bergabung ke tim')">Gabung ke Penelitian</button>
+            </div>
+
+            <div style="display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:18px;padding-top:14px;border-top:1px solid var(--border);">
+              <button type="button" class="btn btn--soft btn--sm" onclick="showToast('Siap dipasang sebagai Web App / APK')">
+                <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                Install App
+              </button>
+              <div class="field-hint" style="display:flex;gap:14px;">
+                <a href="#" onclick="event.preventDefault();showToast('Privacy Policy')" style="color:var(--leaf);text-decoration:none;font-weight:600;">Privacy Policy</a>
+                <a href="#" onclick="event.preventDefault();showToast('Terms of Service')" style="color:var(--leaf);text-decoration:none;font-weight:600;">Terms of Service</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ====================================================
+           2. BERANDA (HOME)
+      ==================================================== -->
+      <section id="screen-beranda" class="screen active">
+        <div class="page-container">
+          <div class="hero-bento">
+            <div class="hero-top-row">
+              <select class="hero-select" id="active-project-select">
+                <option>Test — Kedelai / Umum (RAKL 2F)</option>
+                <option>Uji POC &amp; Varietas Cabai 2026</option>
+              </select>
+              <button type="button" class="btn btn--glass btn--sm" style="height:40px;flex-shrink:0;" onclick="openModal('modal-new-project')">
+                <svg class="icon icon-sm" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                Baru
+              </button>
+            </div>
+
+            <div class="hero-middle">
+              <div>
+                <div class="hero-hst-label">Umur Tanaman</div>
+                <div class="hero-hst-val mono">21<span class="hero-hst-unit">HST</span></div>
+                <div style="font-size:11.5px;color:rgba(255,255,255,0.72);margin-top:6px;">Tanggal Tanam: 17 Des 2026</div>
+              </div>
+              <div class="ring-wrap">
+                <svg class="ring-svg" viewBox="0 0 84 84">
+                  <circle class="ring-track" cx="42" cy="42" r="36"></circle>
+                  <circle class="ring-fill" id="hero-ring" cx="42" cy="42" r="36"></circle>
+                </svg>
+                <div class="ring-label">
+                  <span class="ring-pct mono" id="hero-ring-pct">67%</span>
+                  <span class="ring-sub mono" id="hero-ring-sub">48/72</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="hero-actions">
+              <button type="button" class="btn btn--white" onclick="showScreen('input')">
+                Mulai Input
+                <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+              </button>
+              <button type="button" class="btn btn--glass" onclick="copyText('AGRO-4X9K', 'Kode tim AGRO-4X9K disalin!')">
+                <svg class="icon icon-sm" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                AGRO-4X9K
+              </button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="row-between">
+              <div>
+                <span class="eyebrow">Denah Petak Lapangan (U1, U2, U3)</span>
+                <div class="field-hint">Ketuk petak untuk langsung input parameter SPAD</div>
+              </div>
+              <span class="badge badge--leaf" id="home-entries-badge">64 entri</span>
+            </div>
+            <div class="heatmap-grid" id="home-heatmap"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ====================================================
+           3. INPUT TAB
+      ==================================================== -->
+      <section id="screen-input" class="screen">
+        <div class="page-container">
+          <div class="grid-2">
+            <button type="button" class="btn btn--primary" onclick="openModal('modal-template-bank')">
+              <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+              Bank Template
+            </button>
+            <button type="button" class="btn btn--secondary" onclick="openNewParamModal()">
+              <svg class="icon icon-sm" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              Parameter Baru
+            </button>
+          </div>
+
+          <div class="card card--tap" style="background:var(--rust-soft);border-color:rgba(194,78,54,0.28);" onclick="showToast('Membuka pencatatan Status Tanaman (Mati/Sulam)')">
+            <div class="row-between">
+              <div>
+                <div style="font-weight:800;font-size:14.5px;">Status Tanaman (Mati / Sulam)</div>
+                <div class="field-hint">Tandai sampel mati &amp; kelola sulam dari riwayat</div>
+              </div>
+              <span class="badge badge--rust">1 tercatat</span>
+            </div>
+          </div>
+
+          <span class="eyebrow" style="padding-left:4px;">Daftar Parameter Pengamatan</span>
+          <div id="param-cards-list" style="display:flex;flex-direction:column;gap:10px;"></div>
+        </div>
+      </section>
+
+      <!-- ====================================================
+           4. FORM INPUT PARAMETER (SPAD)
+      ==================================================== -->
+      <section id="screen-param-form" class="screen">
+        <div class="page-container">
+          <div class="row-between">
+            <button type="button" class="btn btn--secondary btn--sm" onclick="showScreen('input')">
+              <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>
+              Kembali
+            </button>
+            <span class="badge badge--leaf">Per Sampel</span>
+          </div>
+
+          <div class="card" style="border-color:var(--leaf);">
+            <h2 style="margin:0;font-size:18px;font-weight:800;" id="pf-title">Kadar Klorofil (SPAD)</h2>
+            <div class="field-hint" style="margin-top:3px;" id="pf-subtitle">Satuan: SPAD • Pencatat: Naufal Fadhil Hafizh (Upallee)</div>
+          </div>
+
+          <div class="card">
+            <div class="field-group">
+              <span class="field-label">Ulangan (Blok)</span>
+              <div class="chip-row" id="pf-chips-u"></div>
+            </div>
+            <div class="field-group">
+              <span class="field-label">Varietas / Faktor A</span>
+              <div class="chip-row" id="pf-chips-a"></div>
+            </div>
+            <div class="field-group">
+              <span class="field-label">Perlakuan / Faktor B</span>
+              <div class="chip-row" id="pf-chips-b"></div>
+            </div>
+            <div class="field-group" style="margin-bottom:8px;">
+              <div class="row-between">
+                <span class="field-label">Tanaman Sampel</span>
+                <button type="button" class="btn btn--rust btn--sm" style="height:28px;font-size:11.5px;" onclick="showToast('Sampel ditandai Mati/Sulam')">Tandai Mati/Sulam</button>
+              </div>
+              <div class="chip-row" id="pf-chips-s"></div>
+            </div>
+            <div class="badge badge--leaf" id="pf-active-target">Target aktif: U1-P0B0 • Sampel 1</div>
+          </div>
+
+          <div class="card">
+            <div class="field-group">
+              <label class="field-label">Tanggal Pengamatan</label>
+              <input type="date" class="input mono" id="pf-date" value="2026-12-17" />
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" id="pf-l1-label">Helai 1 (SPAD)</label>
+              <div class="stepper-row">
+                <button type="button" class="stepper-btn" onclick="stepLeaf(1, -0.5)"><svg class="icon" viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
+                <input type="number" step="0.1" class="input mono stepper-input" id="pf-leaf-1" value="0" oninput="calcSpadAvg()" />
+                <button type="button" class="stepper-btn" onclick="stepLeaf(1, 0.5)"><svg class="icon" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" id="pf-l2-label">Helai 2 (SPAD)</label>
+              <div class="stepper-row">
+                <button type="button" class="stepper-btn" onclick="stepLeaf(2, -0.5)"><svg class="icon" viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
+                <input type="number" step="0.1" class="input mono stepper-input" id="pf-leaf-2" value="0" oninput="calcSpadAvg()" />
+                <button type="button" class="stepper-btn" onclick="stepLeaf(2, 0.5)"><svg class="icon" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" id="pf-l3-label">Helai 3 (SPAD)</label>
+              <div class="stepper-row">
+                <button type="button" class="stepper-btn" onclick="stepLeaf(3, -0.5)"><svg class="icon" viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
+                <input type="number" step="0.1" class="input mono stepper-input" id="pf-leaf-3" value="0" oninput="calcSpadAvg()" />
+                <button type="button" class="stepper-btn" onclick="stepLeaf(3, 0.5)"><svg class="icon" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
+              </div>
+            </div>
+
+            <div class="card" style="background:var(--leaf-soft);border-color:rgba(63,125,74,0.28);padding:12px 14px;margin-bottom:12px;">
+              <div class="row-between">
+                <span style="font-weight:700;font-size:13px;">Rata-rata otomatis</span>
+                <span class="mono" style="font-weight:800;font-size:16px;color:var(--leaf);" id="pf-avg-val">— SPAD</span>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label">Catatan Lapangan (opsional)</label>
+              <textarea class="textarea" id="pf-note" placeholder="Tambahkan catatan kondisi khusus..."></textarea>
+            </div>
+
+            <button type="button" class="btn btn--primary btn--full" onclick="saveParamObservation()">
+              <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+              Simpan &amp; Lanjut
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ====================================================
+           5. REKAP TAB
+      ==================================================== -->
+      <section id="screen-rekap" class="screen">
+        <div class="page-container">
+          <div class="card">
+            <div class="row-between" style="margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+              <h2 style="margin:0;font-size:17.5px;font-weight:800;">Rekap &amp; Tabulasi</h2>
+              <button type="button" class="btn btn--primary btn--sm" onclick="exportCSV()">
+                <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                Export Excel (.csv)
+              </button>
+            </div>
+            <div class="segmented segmented--2" style="margin-bottom:12px;">
+              <button type="button" class="segmented__btn active" onclick="toggleRekapTab('rekap', this)">Per Ulangan &amp; Rekap</button>
+              <button type="button" class="segmented__btn" onclick="toggleRekapTab('mentah', this)">Data Mentah</button>
+            </div>
+            <select class="select" id="rekap-param-select">
+              <option>Kadar Klorofil (SPAD)</option>
+              <option>Tinggi Tanaman (cm)</option>
+              <option>Jumlah Daun (helai)</option>
+            </select>
+          </div>
+
+          <div class="card" id="rekap-panel-rekap">
+            <div class="row-between" style="margin-bottom:10px;">
+              <span class="eyebrow">Semua Ulangan</span>
+              <button type="button" class="btn btn--secondary btn--sm" onclick="copyRekapTSV()">Salin TSV</button>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead><tr><th>Faktor A</th><th>Faktor B</th><th class="num">U1</th><th class="num">U2</th><th class="num">U3</th><th class="num">Jumlah</th><th class="num">Rata-rata</th></tr></thead>
+                <tbody id="rekap-tbody">
+                  <tr><td class="mono">P0</td><td class="mono">B0</td><td class="mono num">38.4</td><td class="mono num">39.1</td><td class="mono num">37.9</td><td class="mono num col-hi">115.4</td><td class="mono num col-hi">38.5</td></tr>
+                  <tr><td class="mono">P1</td><td class="mono">B1</td><td class="mono num">42.6</td><td class="mono num">43.0</td><td class="mono num">41.8</td><td class="mono num col-hi">127.4</td><td class="mono num col-hi">42.5</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card" id="rekap-panel-mentah" style="display:none;">
+            <div class="row-between" style="margin-bottom:10px;">
+              <span class="eyebrow">Data Mentah</span>
+              <button type="button" class="btn btn--secondary btn--sm" onclick="copyRekapTSV()">Salin</button>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead><tr><th>Tanggal</th><th>Target</th><th class="num">Rata-rata</th><th>Catatan</th></tr></thead>
+                <tbody id="mentah-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ====================================================
+           6. RIWAYAT TAB
+      ==================================================== -->
+      <section id="screen-riwayat" class="screen">
+        <div class="page-container">
+          <div class="card">
+            <div class="row-between" style="margin-bottom:10px;">
+              <h2 style="margin:0;font-size:17.5px;font-weight:800;" id="riwayat-title">Riwayat (3)</h2>
+              <span class="badge badge--leaf">Tersimpan</span>
+            </div>
+            <select class="select" onchange="renderHistory()">
+              <option value="all">Semua Parameter</option>
+              <option value="SPAD">Kadar Klorofil (SPAD)</option>
+              <option value="Tinggi">Tinggi Tanaman (cm)</option>
+            </select>
+          </div>
+          <div id="riwayat-list" style="display:flex;flex-direction:column;gap:10px;"></div>
+        </div>
+      </section>
+
+      <!-- ====================================================
+           7. AKUN & PENGATURAN (CATEGORIZED MENU)
+      ==================================================== -->
+      <section id="screen-akun" class="screen">
+        <div class="page-container" id="settings-menu">
+          <div class="card" style="background:var(--leaf-soft);border-color:rgba(63,125,74,0.25);display:flex;align-items:center;gap:13px;">
+            <div class="avatar-lg">NH</div>
+            <div style="flex:1;min-width:0;">
+              <div style="font-weight:800;font-size:15.5px;">Naufal Fadhil Hafizh</div>
+              <div class="field-hint mono" style="color:var(--leaf);">Google Aktif • Drive Sinkron</div>
+            </div>
+            <span class="badge badge--leaf">v1.1.0</span>
+          </div>
+
+          <span class="eyebrow" style="padding-left:4px;margin-top:4px;">Kategori Pengaturan</span>
+
+          <button type="button" class="cat-row" onclick="openSettingPanel('akun')">
+            <div style="display:flex;align-items:center;gap:12px;">
+              <div class="cat-icon" style="background:var(--leaf-soft);color:var(--leaf);">
+                <svg class="icon" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              </div>
+              <div>
+                <div style="font-weight:800;font-size:14.5px;">Akun &amp; Profil</div>
+                <div class="field-hint">Google aktif, info profil, &amp; keluar</div>
+              </div>
+            </div>
+            <svg class="icon icon-sm" style="color:var(--ink-soft);" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
+          </button>
+
+          <button type="button" class="cat-row" onclick="openSettingPanel('tim')">
+            <div style="display:flex;align-items:center;gap:12px;">
+              <div class="cat-icon" style="background:var(--gold-soft);color:var(--gold);">
+                <svg class="icon" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              </div>
+              <div>
+                <div style="font-weight:800;font-size:14.5px;">Kolaborasi Tim</div>
+                <div class="field-hint">Kode tim &amp; sinkronisasi offline/online</div>
+              </div>
+            </div>
+            <svg class="icon icon-sm" style="color:var(--ink-soft);" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
+          </button>
+
+          <button type="button" class="cat-row" onclick="openSettingPanel('backup')">
+            <div style="display:flex;align-items:center;gap:12px;">
+              <div class="cat-icon" style="background:var(--leaf-soft);color:var(--leaf);">
+                <svg class="icon" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              </div>
+              <div>
+                <div style="font-weight:800;font-size:14.5px;">Backup &amp; Pemulihan</div>
+                <div class="field-hint">Ekspor/impor file &amp; Google Drive pribadi</div>
+              </div>
+            </div>
+            <svg class="icon icon-sm" style="color:var(--ink-soft);" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
+          </button>
+
+          <button type="button" class="cat-row" onclick="openSettingPanel('app')">
+            <div style="display:flex;align-items:center;gap:12px;">
+              <div class="cat-icon" style="background:var(--surface-muted);color:var(--ink);">
+                <svg class="icon" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+              </div>
+              <div>
+                <div style="font-weight:800;font-size:14.5px;">Aplikasi &amp; Pembaruan</div>
+                <div class="field-hint">Versi v1.1.0, cek update, download APK</div>
+              </div>
+            </div>
+            <svg class="icon icon-sm" style="color:var(--ink-soft);" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
+          </button>
+
+          <button type="button" class="cat-row" onclick="openSettingPanel('proyek')">
+            <div style="display:flex;align-items:center;gap:12px;">
+              <div class="cat-icon" style="background:var(--gold-soft);color:var(--gold);">
+                <svg class="icon" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
+              </div>
+              <div>
+                <div style="font-weight:800;font-size:14.5px;">Kelola Daftar Proyek</div>
+                <div class="field-hint" id="proj-count-hint">1 proyek aktif • Edit atau hapus</div>
+              </div>
+            </div>
+            <svg class="icon icon-sm" style="color:var(--ink-soft);" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
+          </button>
+        </div>
+
+        <!-- Settings Sub-Panel -->
+        <div class="page-container" id="settings-detail" style="display:none;animation:fadeUpSpring 0.32s var(--spring) both;">
+          <div class="row-between">
+            <button type="button" class="btn btn--secondary btn--sm" onclick="closeSettingPanel()">
+              <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>
+              Kembali ke Kategori
+            </button>
+            <span class="badge badge--leaf right-anim" id="settings-detail-badge">Pengaturan</span>
+          </div>
+          <div id="settings-detail-content" style="display:flex;flex-direction:column;gap:12px;"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- FLOATING DOCK -->
+  <div class="dock-wrapper">
+    <nav class="floating-dock" aria-label="Navigasi utama">
+      <button type="button" class="dock-btn active" data-tab="beranda" onclick="showScreen('beranda')">
+        <svg class="icon" viewBox="0 0 24 24"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        <span>Beranda</span>
+      </button>
+      <button type="button" class="dock-btn" data-tab="input" onclick="showScreen('input')">
+        <svg class="icon" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
+        <span>Input</span>
+      </button>
+      <button type="button" class="dock-btn dock-btn--center" data-tab="rekap" onclick="showScreen('rekap')">
+        <span class="dock-orb">
+          <svg class="icon" viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+        </span>
+        <span>Rekap</span>
+      </button>
+      <button type="button" class="dock-btn" data-tab="riwayat" onclick="showScreen('riwayat')">
+        <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        <span>Riwayat</span>
+      </button>
+      <button type="button" class="dock-btn" data-tab="akun" onclick="showScreen('akun')">
+        <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span>Akun</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ====================================================
+       MODAL 1: BUAT PENELITIAN BARU
+  ==================================================== -->
+  <div class="modal-backdrop" id="modal-new-project" onclick="if(event.target===this) closeModal('modal-new-project')">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h3 style="margin:0;font-size:16.5px;font-weight:800;">Buat Penelitian Baru</h3>
+        <button type="button" class="icon-btn" onclick="closeModal('modal-new-project')">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="card" style="background:var(--leaf-soft);border-color:rgba(63,125,74,0.22);margin-bottom:14px;">
+          <div class="eyebrow" style="color:var(--leaf);margin-bottom:8px;">Mulai Cepat dari Template Penelitian</div>
+          <div class="chip-row">
+            <button type="button" class="chip" onclick="applyProjectTemplate(2)">RAKL Faktorial 2 Faktor (3×3, 3 Ulangan)</button>
+            <button type="button" class="chip" onclick="applyProjectTemplate(1)">RAKL 1 Faktor (4 Perlakuan × 4 Ulangan)</button>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label">Judul / Nama Penelitian *</label>
+          <input class="input" id="np-title" placeholder="Mis. Pengaruh Pupuk Organik Cair pada Pertumbuhan Kedelai" />
+        </div>
+        <div class="grid-2">
+          <div class="field-group"><label class="field-label">Komoditas</label><input class="input" id="np-crop" value="Kedelai / Umum" /></div>
+          <div class="field-group"><label class="field-label">Tanggal Tanam (HST)</label><input type="date" class="input mono" id="np-date" value="2026-12-17" /></div>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label">Rancangan Percobaan (RAKL)</label>
+          <div class="segmented segmented--2">
+            <button type="button" class="segmented__btn" id="btn-rakl-1" onclick="setDesignMode(1)">RAKL 1 Faktor</button>
+            <button type="button" class="segmented__btn active" id="btn-rakl-2" onclick="setDesignMode(2)">RAKL Faktorial (2 Faktor)</button>
+          </div>
+        </div>
+
+        <div class="factor-box">
+          <label class="field-label">Nama Faktor 1</label>
+          <input class="input" value="Varietas / Faktor A" style="margin-top:5px;" />
+          <div id="factor-a-list"></div>
+          <button type="button" class="btn btn--secondary btn--sm" style="margin-top:9px;" onclick="addFactorLevel('A')">+ Tambah Taraf Faktor 1</button>
+        </div>
+
+        <div class="factor-box" id="factor-b-box">
+          <label class="field-label">Nama Faktor 2</label>
+          <input class="input" value="Perlakuan / Faktor B" style="margin-top:5px;" />
+          <div id="factor-b-list"></div>
+          <button type="button" class="btn btn--secondary btn--sm" style="margin-top:9px;" onclick="addFactorLevel('B')">+ Tambah Taraf Faktor 2</button>
+        </div>
+
+        <div class="grid-2" style="margin-bottom:12px;">
+          <div>
+            <label class="field-label">Jumlah Ulangan (Blok)</label>
+            <div class="stepper-row" style="margin-top:5px;grid-template-columns:42px 1fr 42px;">
+              <button type="button" class="stepper-btn" style="height:42px;" onclick="stepNP('reps', -1)">−</button>
+              <input class="input mono stepper-input" id="np-reps" value="3" style="height:42px;font-size:17px;" readonly />
+              <button type="button" class="stepper-btn" style="height:42px;" onclick="stepNP('reps', 1)">+</button>
+            </div>
+          </div>
+          <div>
+            <label class="field-label">Sampel / Petak</label>
+            <div class="stepper-row" style="margin-top:5px;grid-template-columns:42px 1fr 42px;">
+              <button type="button" class="stepper-btn" style="height:42px;" onclick="stepNP('samples', -1)">−</button>
+              <input class="input mono stepper-input" id="np-samples" value="4" style="height:42px;font-size:17px;" readonly />
+              <button type="button" class="stepper-btn" style="height:42px;" onclick="stepNP('samples', 1)">+</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label">Daftar Pencatat / Tim (pisahkan koma)</label>
+          <input class="input" id="np-team" value="Peneliti Utama" />
+        </div>
+
+        <div class="card" style="margin-bottom:14px;">
+          <div class="row-between" style="flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+            <span class="field-label" id="np-denah-title">Denah Petak (27 Petak)</span>
+            <div class="chip-row">
+              <button type="button" class="chip active" style="min-height:28px;font-size:11.5px;" onclick="renderNewDenah(true)">Acak Otomatis</button>
+              <button type="button" class="chip" style="min-height:28px;font-size:11.5px;" onclick="renderNewDenah(false)">Atur Manual</button>
+              <button type="button" class="chip" style="min-height:28px;font-size:11.5px;" onclick="renderNewDenah(true)">Acak Ulang</button>
+            </div>
+          </div>
+          <div class="heatmap-grid" id="np-denah-grid"></div>
+        </div>
+
+        <button type="button" class="btn btn--primary btn--full" onclick="submitNewProject()">Buat Penelitian</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================
+       MODAL 2: BANK TEMPLATE PARAMETER
+  ==================================================== -->
+  <div class="modal-backdrop" id="modal-template-bank" onclick="if(event.target===this) closeModal('modal-template-bank')">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <div>
+          <h3 style="margin:0;font-size:16.5px;font-weight:800;">Bank Template Parameter</h3>
+          <div class="field-hint">Terhubung ke bank template server</div>
+        </div>
+        <button type="button" class="icon-btn" onclick="closeModal('modal-template-bank')">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <button type="button" class="btn btn--primary btn--full" style="margin-bottom:12px;" onclick="closeModal('modal-template-bank'); openNewParamModal();">+ Buat Parameter Baru dari Nol</button>
+        <input class="input" id="tpl-search" placeholder="Cari parameter (tinggi, pH tanah, cabai, SPAD...)" oninput="renderTemplates()" style="margin-bottom:10px;" />
+        <div class="chip-row" id="tpl-cats" style="margin-bottom:12px;"></div>
+        <div id="tpl-list" style="display:flex;flex-direction:column;gap:10px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================
+       MODAL 3: BUAT PARAMETER BARU
+  ==================================================== -->
+  <div class="modal-backdrop" id="modal-new-param" onclick="if(event.target===this) closeModal('modal-new-param')">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h3 style="margin:0;font-size:16.5px;font-weight:800;">Buat Parameter Baru</h3>
+        <button type="button" class="icon-btn" onclick="closeModal('modal-new-param')">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="field-group">
+          <label class="field-label">Nama Parameter *</label>
+          <input class="input" id="prm-name" placeholder="Mis. Diameter Batang, Kadar N-Total, Tinggi Tanaman" />
+        </div>
+        <div class="grid-2">
+          <div class="field-group">
+            <label class="field-label">Kategori</label>
+            <select class="select" id="prm-cat">
+              <option>Pertumbuhan</option><option>Fisiologi</option><option>Tanah</option><option>Penunjang</option><option>Pasca Panen</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label class="field-label">Komoditas</label>
+            <input class="input" id="prm-crop" value="Kedelai / Umum" />
+          </div>
+        </div>
+        <div class="field-group">
+          <label class="field-label">Cakupan Pengamatan</label>
+          <div class="segmented segmented--3">
+            <button type="button" class="segmented__btn active" onclick="selectSeg(this)">Per Sampel</button>
+            <button type="button" class="segmented__btn" onclick="selectSeg(this)">Per Petak</button>
+            <button type="button" class="segmented__btn" onclick="selectSeg(this)">Global</button>
+          </div>
+        </div>
+        <div class="field-group">
+          <label class="field-label">Tipe Input</label>
+          <select class="select"><option>Angka Tunggal / Rata-rata Ulangan Ukur</option><option>Skor / Kategori</option><option>Tanggal Kejadian (HST)</option></select>
+        </div>
+        <div class="factor-box">
+          <div class="grid-2">
+            <div class="field-group"><label class="field-label">Label Sub-ukur</label><input class="input" id="prm-sub" value="Helai" /></div>
+            <div class="field-group"><label class="field-label">Ulangan Ukur / Entri</label><input type="number" class="input mono" id="prm-count" value="3" /></div>
+          </div>
+          <div class="grid-3">
+            <div class="field-group" style="margin:0;"><label class="field-label">Satuan</label><input class="input" id="prm-unit" value="cm" /></div>
+            <div class="field-group" style="margin:0;"><label class="field-label">Step (+/-)</label><input class="input mono" id="prm-step" value="0.5" /></div>
+            <div class="field-group" style="margin:0;"><label class="field-label">Desimal</label><input class="input mono" value="1" /></div>
+          </div>
+        </div>
+        <div class="field-group">
+          <label class="field-label">Jadwal Pengamatan</label>
+          <div class="segmented segmented--3" style="margin-bottom:8px;">
+            <button type="button" class="segmented__btn" onclick="selectSeg(this)">Fleksibel</button>
+            <button type="button" class="segmented__btn active" onclick="selectSeg(this)">Berkala (HST)</button>
+            <button type="button" class="segmented__btn" onclick="selectSeg(this)">Slot Harian</button>
+          </div>
+          <input class="input mono" value="14, 21, 28" />
+        </div>
+        <div class="field-group">
+          <label class="field-label">Keterangan Cara Pengukuran (opsional)</label>
+          <textarea class="textarea" id="prm-desc" placeholder="Bantu peneliti lain memahami cara ukur parameter ini"></textarea>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;">
+          <label class="check-row"><input type="checkbox" /> Sertakan tombol ambil foto di form</label>
+          <label class="check-row"><input type="checkbox" checked /> Sertakan kolom catatan lapangan</label>
+        </div>
+        <button type="button" class="btn btn--primary btn--full" onclick="saveNewParam()">Simpan Parameter ke Proyek</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      titles: {
+        auth: 'Masuk / Daftar', beranda: 'Beranda', input: 'Parameter & Input',
+        'param-form': 'Input Parameter', rekap: 'Rekap Data', riwayat: 'Riwayat', akun: 'Akun & Pengaturan'
+      },
+      designMode: 2,
+      factorA: [{ code: 'P0', label: 'Kontrol' }, { code: 'P1', label: 'Perlakuan 1' }, { code: 'P2', label: 'Perlakuan 2' }],
+      factorB: [{ code: 'B0', label: 'Tanpa Tambahan' }, { code: 'B1', label: 'Dosis 1' }, { code: 'B2', label: 'Dosis 2' }],
+      reps: 3, samples: 4,
+      projects: [{ id: 1, name: 'Test', crop: 'Kedelai / Umum', design: 'RAKL_2F', reps: 3 }],
+      activeParam: { name: 'Kadar Klorofil (SPAD)', unit: 'SPAD', sub: 'Helai' },
+      selU: 'U1', selA: 'P0', selB: 'B0', selS: 'S1',
+      templates: [
+        { name: 'Kadar Klorofil (SPAD)', cat: 'Fisiologi', unit: 'SPAD', used: '2x', desc: 'Pembacaan indeks kehijauan daun dengan klorofil meter (SPAD-502).' },
+        { name: 'Tinggi Tanaman', cat: 'Pertumbuhan', unit: 'cm', used: '1x', desc: 'Pengukuran tinggi tanaman dari pangkal batang hingga titik tumbuh tertinggi.' },
+        { name: 'Jumlah Daun', cat: 'Pertumbuhan', unit: 'helai', used: '0x', desc: 'Penghitungan jumlah daun terbuka sempurna per tanaman sampel.' },
+        { name: 'Luas Daun', cat: 'Pertumbuhan', unit: 'cm²', used: '0x', desc: 'Pengukuran luas daun menggunakan leaf area meter atau metode gravimetri.' },
+        { name: 'pH & Kelembapan Tanah', cat: 'Tanah', unit: 'pH/%', used: '0x', desc: 'Pengukuran pH tanah dan kadar kelembapan tanah per petak.' },
+        { name: 'Suhu & Kelembapan Lingkungan', cat: 'Penunjang', unit: '°C/%', used: '0x', desc: 'Pencatatan mikroklimat lahan harian (Pagi / Siang / Sore).' },
+        { name: 'Bobot Hasil per Petak', cat: 'Pasca Panen', unit: 'g', used: '0x', desc: 'Total bobot panen (umbi/biji/buah) per petak percobaan.' }
+      ],
+      tplCat: 'Semua',
+      params: [
+        { name: 'Kadar Klorofil (SPAD)', meta: 'Per sampel • SPAD • 14/21/28 HST', done: 48, total: 72 },
+        { name: 'Tinggi Tanaman', meta: 'Per sampel • cm • 14/21/28 HST', done: 36, total: 72 },
+        { name: 'Jumlah Daun', meta: 'Per sampel • helai • 14/21/28 HST', done: 12, total: 72 }
+      ],
+      history: [
+        { param: 'Kadar Klorofil (SPAD)', target: 'U1-P0B0 • Sampel 1', date: '2026-12-17', val: '38.4', unit: 'SPAD', note: 'Daun sehat' },
+        { param: 'Kadar Klorofil (SPAD)', target: 'U1-P1B1 • Sampel 1', date: '2026-12-17', val: '42.6', unit: 'SPAD', note: '' },
+        { param: 'Tinggi Tanaman', target: 'U2-P0B1 • Sampel 2', date: '2026-12-17', val: '26.4', unit: 'cm', note: '' }
+      ],
+      driveAuto: true
+    };
+
+    function showScreen(name) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      const el = document.getElementById('screen-' + name);
+      if (el) el.classList.add('active');
+      document.getElementById('top-title').textContent = state.titles[name] || 'AgroNote';
+      document.querySelectorAll('.dock-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === (name === 'param-form' ? 'input' : name)));
+      if (name === 'akun') closeSettingPanel();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function openModal(id) { document.getElementById(id).classList.add('open'); }
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+    function toggleTheme() {
+      const r = document.documentElement;
+      r.setAttribute('data-theme', r.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+      updateThemeIcon();
+    }
+    function updateThemeIcon() {
+      const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+      document.getElementById('theme-btn').innerHTML = dark
+        ? '<svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-15.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2m-15.66 5.66-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>'
+        : '<svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>';
+    }
+
+    function selectSeg(btn) {
+      btn.parentElement.querySelectorAll('.segmented__btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+    }
+    function toggleAuthTab(mode, btn) {
+      ['login', 'signup', 'join'].forEach(m => document.getElementById('auth-' + m).style.display = m === mode ? 'block' : 'none');
+      selectSeg(btn);
+    }
+    function toggleRekapTab(tab, btn) {
+      document.getElementById('rekap-panel-rekap').style.display = tab === 'rekap' ? 'block' : 'none';
+      document.getElementById('rekap-panel-mentah').style.display = tab === 'mentah' ? 'block' : 'none';
+      selectSeg(btn);
+    }
+
+    /* Home Heatmap */
+    function renderHomeHeatmap() {
+      const grid = document.getElementById('home-heatmap');
+      grid.innerHTML = ['U1', 'U2', 'U3'].map((u, i) => `
+        <div class="rep-col">
+          <div class="rep-col__title">${u}</div>
+          <button type="button" class="plot-pill plot-pill--done" onclick="openParamForm('Kadar Klorofil (SPAD)','SPAD','${u}','P0','B0')">P0B0</button>
+          <button type="button" class="plot-pill ${i===1?'plot-pill--partial':''}" onclick="openParamForm('Kadar Klorofil (SPAD)','SPAD','${u}','P1','B1')">P1B1</button>
+          <button type="button" class="plot-pill ${i===0?'plot-pill--partial':'plot-pill--done'}" onclick="openParamForm('Kadar Klorofil (SPAD)','SPAD','${u}','P2','B2')">P2B2</button>
+        </div>
+      `).join('');
+    }
+
+    /* Buat Penelitian Baru */
+    function renderFactors() {
+      const renderList = (arr, id, key) => {
+        document.getElementById(id).innerHTML = arr.map((f, idx) => `
+          <div class="level-row">
+            <input class="input mono" value="${f.code}" onchange="state.factor${key}[${idx}].code=this.value;renderNewDenah(false)" />
+            <input class="input" value="${f.label}" onchange="state.factor${key}[${idx}].label=this.value" />
+            <button type="button" class="icon-btn" style="height:43px;width:38px;color:var(--rust);" onclick="removeFactorLevel('${key}', ${idx})">
+              <svg class="icon icon-sm" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/></svg>
+            </button>
+          </div>
+        `).join('');
+      };
+      renderList(state.factorA, 'factor-a-list', 'A');
+      renderList(state.factorB, 'factor-b-list', 'B');
+    }
+    function addFactorLevel(key) {
+      const arr = state['factor' + key];
+      arr.push({ code: (key==='A'?'P':'B') + arr.length, label: 'Taraf ' + arr.length });
+      renderFactors(); renderNewDenah(false);
+    }
+    function removeFactorLevel(key, idx) {
+      if (state['factor' + key].length <= 1) return;
+      state['factor' + key].splice(idx, 1);
+      renderFactors(); renderNewDenah(false);
+    }
+    function setDesignMode(mode) {
+      state.designMode = mode;
+      document.getElementById('btn-rakl-1').classList.toggle('active', mode === 1);
+      document.getElementById('btn-rakl-2').classList.toggle('active', mode === 2);
+      document.getElementById('factor-b-box').style.display = mode === 2 ? 'block' : 'none';
+      renderNewDenah(true);
+    }
+    function applyProjectTemplate(mode) {
+      if (mode === 1) {
+        state.factorA = [{code:'P0',label:'Kontrol'},{code:'P1',label:'Dosis 1'},{code:'P2',label:'Dosis 2'},{code:'P3',label:'Dosis 3'}];
+        state.reps = 4; setDesignMode(1);
+      } else {
+        state.factorA = [{code:'P0',label:'Kontrol'},{code:'P1',label:'Perlakuan 1'},{code:'P2',label:'Perlakuan 2'}];
+        state.factorB = [{code:'B0',label:'Tanpa Tambahan'},{code:'B1',label:'Dosis 1'},{code:'B2',label:'Dosis 2'}];
+        state.reps = 3; setDesignMode(2);
+      }
+      document.getElementById('np-reps').value = state.reps;
+      renderFactors(); renderNewDenah(true);
+      showToast('Template penelitian diterapkan');
+    }
+    function stepNP(field, delta) {
+      state[field] = Math.max(1, Math.min(8, state[field] + delta));
+      document.getElementById('np-' + field).value = state[field];
+      renderNewDenah(false);
+    }
+    function renderNewDenah(shuffle) {
+      const combos = [];
+      state.factorA.forEach(a => {
+        if (state.designMode === 1) combos.push(a.code);
+        else state.factorB.forEach(b => combos.push(a.code + b.code));
+      });
+      document.getElementById('np-denah-title').textContent = `Denah Petak (${combos.length * state.reps} Petak)`;
+      const cols = [];
+      for (let r = 1; r <= state.reps; r++) {
+        const list = [...combos];
+        if (shuffle) list.sort(() => Math.random() - 0.5);
+        cols.push(`<div class="rep-col"><div class="rep-col__title">U${r}</div>${list.map(c => `<div class="plot-pill plot-pill--done" style="padding:5px;font-size:10.5px;">${c}</div>`).join('')}</div>`);
+      }
+      document.getElementById('np-denah-grid').innerHTML = cols.slice(0, 3).join('');
+    }
+    function submitNewProject() {
+      const title = document.getElementById('np-title').value.trim() || 'Penelitian Baru';
+      const crop = document.getElementById('np-crop').value.trim() || 'Umum';
+      state.projects.unshift({ id: Date.now(), name: title, crop, design: state.designMode===2?'RAKL_2F':'RAKL_1F', reps: state.reps });
+      const sel = document.getElementById('active-project-select');
+      const opt = document.createElement('option');
+      opt.textContent = `${title} — ${crop}`;
+      sel.prepend(opt); sel.selectedIndex = 0;
+      document.getElementById('proj-count-hint').textContent = `${state.projects.length} proyek aktif • Edit atau hapus`;
+      closeModal('modal-new-project');
+      showToast(`Penelitian "${title}" dibuat!`);
+    }
+
+    /* Bank Template & Parameter */
+    function renderParamCards() {
+      document.getElementById('param-cards-list').innerHTML = state.params.map(p => {
+        const pct = Math.round((p.done / p.total) * 100);
+        return `
+          <div class="card card--tap" onclick="openParamForm('${p.name}','${p.name.includes('SPAD')?'SPAD':'cm'}','U1','P0','B0')">
+            <div class="row-between" style="margin-bottom:10px;">
+              <div>
+                <div style="font-weight:800;font-size:15px;">${p.name}</div>
+                <div class="field-hint mono">${p.meta}</div>
+              </div>
+              <span class="badge badge--leaf">${p.done}/${p.total}</span>
+            </div>
+            <div class="progress-track"><div class="progress-fill" style="width:${pct}%;"></div></div>
+          </div>`;
+      }).join('');
+    }
+    function renderTemplates() {
+      const q = (document.getElementById('tpl-search').value || '').toLowerCase();
+      const cats = ['Semua', 'Pertumbuhan', 'Fisiologi', 'Tanah', 'Penunjang', 'Pasca Panen'];
+      document.getElementById('tpl-cats').innerHTML = cats.map(c =>
+        `<button type="button" class="chip ${state.tplCat===c?'active':''}" onclick="state.tplCat='${c}';renderTemplates()">${c}</button>`
+      ).join('');
+      const filtered = state.templates.filter(t => (state.tplCat==='Semua'||t.cat===state.tplCat) && (t.name.toLowerCase().includes(q)||t.desc.toLowerCase().includes(q)));
+      document.getElementById('tpl-list').innerHTML = filtered.map((t, i) => `
+        <div class="card">
+          <div class="row-between">
+            <div style="font-weight:800;font-size:14.5px;">${t.name}</div>
+            <span class="badge badge--leaf">${t.used} dipakai</span>
+          </div>
+          <div class="field-hint mono" style="margin:2px 0 6px;">${t.cat} • Per Sampel • ${t.unit}</div>
+          <div class="field-hint" style="margin-bottom:10px;">${t.desc}</div>
+          <div style="display:grid;grid-template-columns:1.4fr 1fr;gap:8px;">
+            <button type="button" class="btn btn--primary btn--sm" onclick="useTemplateDirect('${t.name}','${t.unit}')">Pakai Langsung</button>
+            <button type="button" class="btn btn--secondary btn--sm" onclick="customTemplate('${t.name}','${t.cat}','${t.unit}','${t.desc}')">Custom</button>
+          </div>
+        </div>
+      `).join('');
+    }
+    function useTemplateDirect(name, unit) {
+      state.params.unshift({ name, meta: `Per sampel • ${unit} • 14/21/28 HST`, done: 0, total: 72 });
+      renderParamCards(); closeModal('modal-template-bank');
+      showToast(`"${name}" ditambahkan ke proyek`);
+    }
+    function openNewParamModal() { openModal('modal-new-param'); }
+    function customTemplate(name, cat, unit, desc) {
+      closeModal('modal-template-bank');
+      document.getElementById('prm-name').value = name;
+      document.getElementById('prm-cat').value = cat;
+      document.getElementById('prm-unit').value = unit;
+      document.getElementById('prm-desc').value = desc;
+      openModal('modal-new-param');
+    }
+    function saveNewParam() {
+      const name = document.getElementById('prm-name').value.trim() || 'Parameter Baru';
+      const unit = document.getElementById('prm-unit').value.trim() || 'cm';
+      state.params.unshift({ name, meta: `Per sampel • ${unit} • 14/21/28 HST`, done: 0, total: 72 });
+      renderParamCards(); closeModal('modal-new-param');
+      showToast(`Parameter "${name}" disimpan!`);
+    }
+
+    /* Form Input Parameter (SPAD) */
+    function openParamForm(name, unit, u, a, b) {
+      state.activeParam = { name, unit };
+      state.selU = u || 'U1'; state.selA = a || 'P0'; state.selB = b || 'B0'; state.selS = 'S1';
+      document.getElementById('pf-title').textContent = name;
+      document.getElementById('pf-subtitle').textContent = `Satuan: ${unit} • Pencatat: Naufal Fadhil Hafizh (Upallee)`;
+      ['1','2','3'].forEach(n => {
+        document.getElementById(`pf-l${n}-label`).textContent = `Helai ${n} (${unit})`;
+        document.getElementById(`pf-leaf-${n}`).value = 0;
+      });
+      renderPfChips(); calcSpadAvg(); showScreen('param-form');
+    }
+    function renderPfChips() {
+      const mk = (id, arr, cur, key) => {
+        document.getElementById(id).innerHTML = arr.map(v =>
+          `<button type="button" class="chip chip--mono ${v===cur?'active':''}" onclick="state.${key}='${v}';renderPfChips()">${v}</button>`
+        ).join('');
+      };
+      mk('pf-chips-u', ['U1','U2','U3'], state.selU, 'selU');
+      mk('pf-chips-a', ['P0','P1','P2'], state.selA, 'selA');
+      mk('pf-chips-b', ['B0','B1','B2'], state.selB, 'selB');
+      mk('pf-chips-s', ['S1','S2','S3','S4'], state.selS, 'selS');
+      document.getElementById('pf-active-target').textContent = `Target aktif: ${state.selU}-${state.selA}${state.selB} • Sampel ${state.selS.replace('S','')}`;
+    }
+    function stepLeaf(idx, delta) {
+      const el = document.getElementById('pf-leaf-' + idx);
+      el.value = Math.max(0, (parseFloat(el.value) || 0) + delta).toFixed(1);
+      calcSpadAvg();
+    }
+    function calcSpadAvg() {
+      const vals = [1,2,3].map(i => parseFloat(document.getElementById('pf-leaf-' + i).value) || 0).filter(v => v > 0);
+      const out = document.getElementById('pf-avg-val');
+      out.textContent = vals.length ? `${(vals.reduce((a,b)=>a+b,0)/vals.length).toFixed(1)} ${state.activeParam.unit}` : `— ${state.activeParam.unit}`;
+    }
+    function saveParamObservation() {
+      const vals = [1,2,3].map(i => parseFloat(document.getElementById('pf-leaf-' + i).value) || 0).filter(v => v > 0);
+      if (!vals.length) { showToast('Isi minimal satu pengukuran helai'); return; }
+      const avg = (vals.reduce((a,b)=>a+b,0)/vals.length).toFixed(1);
+      state.history.unshift({
+        param: state.activeParam.name,
+        target: `${state.selU}-${state.selA}${state.selB} • Sampel ${state.selS.replace('S','')}`,
+        date: document.getElementById('pf-date').value,
+        val: avg, unit: state.activeParam.unit,
+        note: document.getElementById('pf-note').value.trim()
+      });
+      renderHistory(); renderMentahTable();
+      const entryBadge = document.getElementById('home-entries-badge');
+      entryBadge.textContent = `${state.history.length + 61} entri`;
+      entryBadge.classList.remove('right-anim');
+      void entryBadge.offsetWidth;
+      entryBadge.classList.add('right-anim');
+      showToast(`Tersimpan: ${avg} ${state.activeParam.unit} (${state.selU}-${state.selA}${state.selB})`);
+    }
+
+    /* Rekap & History */
+    function renderMentahTable() {
+      document.getElementById('mentah-tbody').innerHTML = state.history.map(h =>
+        `<tr><td class="mono">${h.date}</td><td class="mono">${h.target}</td><td class="mono num col-hi">${h.val} ${h.unit}</td><td>${h.note||'-'}</td></tr>`
+      ).join('');
+    }
+    function renderHistory() {
+      document.getElementById('riwayat-title').textContent = `Riwayat (${state.history.length})`;
+      document.getElementById('riwayat-list').innerHTML = state.history.map(h => `
+        <div class="card row-between">
+          <div>
+            <div style="font-weight:700;font-size:14.5px;">${h.param}</div>
+            <div class="field-hint mono" style="font-size:11.5px;">${h.target} • ${h.date}</div>
+          </div>
+          <span class="badge badge--leaf">${h.val} ${h.unit}</span>
+        </div>
+      `).join('');
+    }
+    function copyText(txt, msg) {
+      const ta = document.createElement('textarea'); ta.value = txt;
+      ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); showToast(msg); } catch(e) { showToast('Gagal menyalin'); }
+      document.body.removeChild(ta);
+    }
+    function copyRekapTSV() {
+      copyText('Faktor A\tFaktor B\tU1\tU2\tU3\tJumlah\tRata-rata\nP0\tB0\t38.4\t39.1\t37.9\t115.4\t38.5\nP1\tB1\t42.6\t43.0\t41.8\t127.4\t42.5', 'Tabel TSV disalin! Siap paste ke Excel.');
+    }
+    function exportCSV() {
+      const csv = 'Faktor A,Faktor B,U1,U2,U3,Jumlah,Rata-rata\nP0,B0,38.4,39.1,37.9,115.4,38.5\nP1,B1,42.6,43.0,41.8,127.4,42.5';
+      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+      const a = document.createElement('a'); a.href = url; a.download = 'AgroNote_Rekap.csv';
+      document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+      showToast('File Excel (.csv) diunduh!');
+    }
+
+    /* Categorized Settings Panels */
+    function openSettingPanel(cat) {
+      document.getElementById('settings-menu').style.display = 'none';
+      const detail = document.getElementById('settings-detail');
+      detail.style.display = 'flex';
+      detail.style.animation = 'none';
+      void detail.offsetWidth;
+      detail.style.animation = 'fadeUpSpring 0.32s var(--spring) both';
+      const badgeLabels = {
+        akun: 'Akun & Profil',
+        tim: 'Kolaborasi Tim',
+        backup: 'Backup & Drive',
+        app: 'Aplikasi v1.1.0',
+        proyek: 'Daftar Proyek'
+      };
+      const badgeEl = document.getElementById('settings-detail-badge');
+      badgeEl.textContent = badgeLabels[cat] || 'Pengaturan';
+      badgeEl.classList.remove('right-anim');
+      void badgeEl.offsetWidth;
+      badgeEl.classList.add('right-anim');
+      const box = document.getElementById('settings-detail-content');
+      if (cat === 'akun') {
+        box.innerHTML = `<div class="card"><div class="row-between" style="margin-bottom:10px;"><h3 style="margin:0;">Akun & Profil</h3><span class="badge badge--leaf right-anim">Google Aktif</span></div>
+          <div class="card" style="background:var(--leaf-soft);border-color:rgba(63,125,74,0.25);margin-bottom:12px;">
+            <div style="font-weight:800;">Naufal Fadhil Hafizh (Upallee)</div>
+            <div class="field-hint">Sudah masuk dengan Google & sinkronisasi Drive aktif</div>
+          </div>
+          <button type="button" class="btn btn--rust btn--full" onclick="showScreen('auth')">Keluar dari Akun</button></div>`;
+      } else if (cat === 'tim') {
+        box.innerHTML = `<div class="card"><h3 style="margin:0 0 8px;">Kolaborasi Tim Peneliti</h3>
+          <p class="field-hint" style="margin-top:0;">Saat bergabung dalam tim, perubahan data otomatis disinkronkan ketika sinyal internet tersedia.</p>
+          <button type="button" class="btn btn--primary btn--full" onclick="copyText('AGRO-4X9K','Kode tim AGRO-4X9K disalin!')">Buka Menu Kode Tim (AGRO-4X9K)</button></div>`;
+      } else if (cat === 'backup') {
+        box.innerHTML = `<div class="card"><h3 style="margin:0 0 12px;">Backup & Pemulihan Data</h3>
+          <div class="grid-2" style="margin-bottom:12px;">
+            <button type="button" class="btn btn--secondary" onclick="showToast('Backup JSON diekspor')">Ekspor Backup</button>
+            <button type="button" class="btn btn--secondary" onclick="showToast('Pilih file backup JSON')">Impor Backup</button>
+          </div>
+          <div class="card" style="background:var(--surface-elevated);">
+            <div style="font-weight:700;margin-bottom:6px;">Backup Google Drive Pribadi</div>
+            <label class="check-row" style="margin-bottom:8px;"><input type="checkbox" ${state.driveAuto?'checked':''} onchange="state.driveAuto=this.checked;showToast('Pengaturan auto-backup disimpan')" /> Otomatis backup saat data berubah</label>
+            <div class="field-hint" style="margin-bottom:10px;">Backup terakhir: 17/12/2026, 21.40.57</div>
+            <div class="grid-2">
+              <button type="button" class="btn btn--primary btn--sm" onclick="showToast('Berhasil backup ke Google Drive')">Backup ke Drive</button>
+              <button type="button" class="btn btn--secondary btn--sm" onclick="showToast('Data dipulihkan dari Drive')">Pulihkan Drive</button>
+            </div>
+          </div></div>`;
+      } else if (cat === 'app') {
+        box.innerHTML = `<div class="card"><div class="row-between" style="margin-bottom:12px;"><h3 style="margin:0;">Aplikasi & Pembaruan</h3><span class="badge badge--leaf right-anim">v1.1.0</span></div>
+          <div class="grid-2" style="margin-bottom:10px;">
+            <button type="button" class="btn btn--secondary" onclick="showToast('Sudah versi terbaru v1.1.0')">Cek Update</button>
+            <button type="button" class="btn btn--primary" onclick="showToast('Mengunduh AgroNote v1.1.0 .apk')">Download APK</button>
+          </div>
+          <button type="button" class="btn btn--soft btn--full" onclick="showToast('Cache browser dibersihkan')">Reset Cache Browser & Muat Versi Baru</button></div>`;
+      } else if (cat === 'proyek') {
+        box.innerHTML = `<div class="card"><h3 style="margin:0 0 10px;">Kelola Daftar Proyek (${state.projects.length})</h3>
+          ${state.projects.map(p => `<div class="card" style="background:var(--surface-elevated);margin-bottom:8px;"><div class="row-between"><div><div style="font-weight:800;">${p.name}</div><div class="field-hint mono">${p.crop} • ${p.design} • ${p.reps} ulangan</div></div><button type="button" class="icon-btn" style="color:var(--rust);" onclick="showToast('Hapus proyek dikonfirmasi')"><svg class="icon icon-sm" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/></svg></button></div></div>`).join('')}
+        </div>`;
+      }
+    }
+    function closeSettingPanel() {
+      document.getElementById('settings-detail').style.display = 'none';
+      document.getElementById('settings-menu').style.display = 'flex';
+    }
+
+    function showToast(msg) {
+      const wrap = document.getElementById('toast-wrap');
+      const el = document.createElement('div');
+      el.className = 'toast';
+      el.innerHTML = `<svg class="icon icon-sm" style="color:#34D399;" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg><span>${msg}</span>`;
+      wrap.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 220); }, 2300);
+    }
+
+    /* Init */
+    updateThemeIcon();
+    renderHomeHeatmap();
+    renderFactors();
+    renderNewDenah(true);
+    renderParamCards();
+    renderTemplates();
+    renderHistory();
+    renderMentahTable();
+  </script>
+</body>
+</html>

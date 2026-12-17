@@ -166,11 +166,11 @@ export function ParameterBuilderModal({
     <div className="modal-backdrop" role="dialog" aria-modal="true">
       <div className="modal-sheet">
         <div className="section-header" style={{ marginBottom: 12 }}>
-          <h2 style={{ margin: 0, fontSize: 18 }}>
+          <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>
             {initialSchema ? 'Kustomisasi Parameter' : 'Buat Parameter Baru'}
           </h2>
-          <button type="button" className="btn btn--ghost btn--sm" onClick={onClose}>
-            <X size={18} />
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Tutup">
+            <X size={16} />
           </button>
         </div>
 

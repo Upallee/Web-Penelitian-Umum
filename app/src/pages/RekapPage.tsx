@@ -121,28 +121,26 @@ export function RekapPage({ project, parameters, entries, labelMode }: Props) {
   return (
     <div className="page-container">
       <div className="card">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-          <h2 style={{ margin: 0, fontSize: 17, display: 'flex', alignItems: 'center', gap: 6 }}>
-            <FileSpreadsheet size={18} color="var(--leaf)" /> Rekap &amp; Tabulasi Data
+        <div className="row-between" style={{ marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
+          <h2 style={{ margin: 0, fontSize: 17.5, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 6 }}>
+            <FileSpreadsheet size={18} color="var(--leaf)" /> Rekap &amp; Tabulasi
           </h2>
           <button type="button" className="btn btn--primary btn--sm" onClick={handleExportExcel} style={{ flexShrink: 0 }}>
             <Download size={14} /> Export to Excel
           </button>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 10 }}>
+        <div className="segmented segmented--2" style={{ marginBottom: 12 }}>
           <button
             type="button"
-            className={`chip ${mode === 'kombinasi' ? 'chip--active' : ''}`}
-            style={{ justifyContent: 'center', whiteSpace: 'nowrap' }}
+            className={`segmented__btn ${mode === 'kombinasi' ? 'active' : ''}`}
             onClick={() => setMode('kombinasi')}
           >
             Per Ulangan &amp; Rekap
           </button>
           <button
             type="button"
-            className={`chip ${mode === 'mentah' ? 'chip--active' : ''}`}
-            style={{ justifyContent: 'center', whiteSpace: 'nowrap' }}
+            className={`segmented__btn ${mode === 'mentah' ? 'active' : ''}`}
             onClick={() => setMode('mentah')}
           >
             Data Mentah
@@ -204,10 +202,10 @@ export function RekapPage({ project, parameters, entries, labelMode }: Props) {
                     <th>{project.factor1Name}</th>
                     {project.designType === 'RAKL_2F' && <th>{project.factor2Name}</th>}
                     {reps.map((r) => (
-                      <th key={r}>{r}</th>
+                      <th key={r} className="num">{r}</th>
                     ))}
-                    <th>Jumlah</th>
-                    <th>Rata-rata</th>
+                    <th className="num">Jumlah</th>
+                    <th className="num">Rata-rata</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -216,10 +214,10 @@ export function RekapPage({ project, parameters, entries, labelMode }: Props) {
                       <td className="mono">{r.f1Label}</td>
                       {project.designType === 'RAKL_2F' && <td className="mono">{r.f2Label}</td>}
                       {r.repMeans.map((v, idx) => (
-                        <td key={idx} className="mono">{v ?? '—'}</td>
+                        <td key={idx} className="mono num">{v ?? '—'}</td>
                       ))}
-                      <td className="mono"><strong>{r.totalSum ?? '—'}</strong></td>
-                      <td className="mono"><strong>{r.grandMean ?? '—'}</strong></td>
+                      <td className="mono num col-hi">{r.totalSum ?? '—'}</td>
+                      <td className="mono num col-hi">{r.grandMean ?? '—'}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -244,10 +242,10 @@ export function RekapPage({ project, parameters, entries, labelMode }: Props) {
                         ? Array.from({ length: project.samplesPerPlot }, (_, i) => `S${i + 1}`)
                         : ['Nilai']
                       ).map((lbl) => (
-                        <th key={lbl}>{lbl}</th>
+                        <th key={lbl} className="num">{lbl}</th>
                       ))}
-                      <th>Jumlah</th>
-                      <th>Rata-rata</th>
+                      <th className="num">Jumlah</th>
+                      <th className="num">Rata-rata</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -255,10 +253,10 @@ export function RekapPage({ project, parameters, entries, labelMode }: Props) {
                       <tr key={row.treatmentCode}>
                         <td className="mono"><strong>{row.treatmentLabel}</strong></td>
                         {row.samples.map((s, idx) => (
-                          <td key={idx} className="mono">{s ?? '—'}</td>
+                          <td key={idx} className="mono num">{s ?? '—'}</td>
                         ))}
-                        <td className="mono">{row.plotSum ?? '—'}</td>
-                        <td className="mono"><strong>{row.plotMean ?? '—'}</strong></td>
+                        <td className="mono num col-hi">{row.plotSum ?? '—'}</td>
+                        <td className="mono num col-hi">{row.plotMean ?? '—'}</td>
                       </tr>
                     ))}
                   </tbody>

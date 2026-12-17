@@ -72,8 +72,8 @@ export function ParameterBankModal({
               {fromServer ? 'Terhubung ke Bank Template Server' : 'Mode Katalog Lokal (Offline)'}
             </div>
           </div>
-          <button type="button" className="btn btn--ghost btn--sm" onClick={onClose}>
-            <X size={18} />
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Tutup">
+            <X size={16} />
           </button>
         </div>
 

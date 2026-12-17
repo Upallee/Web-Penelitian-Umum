@@ -44,10 +44,11 @@ export function RiwayatPage({
   return (
     <div className="page-container">
       <div className="card">
-        <div className="section-header" style={{ marginBottom: 8 }}>
-          <h2 style={{ margin: 0, fontSize: 17, display: 'flex', alignItems: 'center', gap: 6 }}>
-            <Clock size={18} color="var(--leaf)" /> Riwayat Pengamatan ({entries.length})
+        <div className="row-between" style={{ marginBottom: 10 }}>
+          <h2 style={{ margin: 0, fontSize: 17.5, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 6 }}>
+            <Clock size={18} color="var(--leaf)" /> Riwayat ({entries.length})
           </h2>
+          <span className="badge badge--leaf">Tersimpan</span>
         </div>
         <select
           className="select"

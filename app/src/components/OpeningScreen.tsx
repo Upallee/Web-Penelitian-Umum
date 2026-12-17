@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Capacitor } from '@capacitor/core';
-import { AlertTriangle, CheckCircle2, Download, LogIn, ShieldAlert, UserPlus, Users, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Download, LogIn, ShieldAlert, UserPlus, X } from 'lucide-react';
 import { APP_VERSION } from '../services/appUpdater';
 import { SYSTEM_CONFIG } from '../services/appConfig';
 import { OAUTH_REDIRECT_STARTED } from '../services/googleDriveBackup';
+import { BrandMark } from './BrandMark';
 
 export interface RegisterFormPayload {
   name: string;
@@ -79,13 +80,10 @@ export function OpeningScreen({
   if (showSplashOnly) {
     return (
       <div className="splash-overlay" aria-label="Membuka AgroNote">
-        <div
-          className="splash-logo"
-          style={{ background: '#F3F4EE', border: '2px solid rgba(255,255,255,0.45)', padding: 8 }}
-        >
-          <img src="/logo.png" alt="Logo AgroNote" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+        <div className="splash-logo">
+          <BrandMark size={56} iconSize={30} radius={16} />
         </div>
-        <h1 style={{ margin: '0 0 6px', fontSize: 26, fontWeight: 700, letterSpacing: '-0.01em' }}>
+        <h1 style={{ margin: '0 0 6px', fontSize: 26, fontWeight: 800, letterSpacing: '-0.02em' }}>
           AgroNote
         </h1>
         <p style={{ margin: 0, fontSize: 14, color: '#CDE0CF' }}>
@@ -206,63 +204,48 @@ export function OpeningScreen({
   return (
     <div className="opening-screen">
       <div className="opening-card">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
-          <div
-            style={{
-              width: 52,
-              height: 52,
-              borderRadius: 14,
-              background: '#F3F4EE',
-              border: '1px solid var(--line)',
-              padding: 5,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0,
-            }}
-          >
-            <img src="/logo.png" alt="Logo AgroNote" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
-          </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
+          <BrandMark size={46} iconSize={24} radius={14} />
           <div>
-            <h1 style={{ margin: 0, fontSize: 21 }}>
+            <h1 style={{ margin: 0, fontSize: 20, fontWeight: 800, letterSpacing: '-0.02em' }}>
               {mode === 'signup' ? 'Daftar Akun AgroNote' : mode === 'join' ? 'Gabung Penelitian Tim' : 'Masuk ke AgroNote'}
             </h1>
             <div className="field-hint">
-              Catat data lahan lebih cepat, offline-first, & siap ekspor Excel.
+              Catat data lahan lebih cepat, offline-first, &amp; siap ekspor Excel.
             </div>
           </div>
         </div>
 
-        <div className="chip-row" style={{ marginBottom: 14, justifyContent: 'center' }}>
+        <div className="segmented segmented--3" style={{ marginBottom: 16 }}>
           <button
             type="button"
-            className={`chip ${mode === 'login' ? 'chip--active' : ''}`}
+            className={`segmented__btn ${mode === 'login' ? 'active' : ''}`}
             onClick={() => {
               setMode('login');
               setErrorMsg('');
             }}
           >
-            <LogIn size={14} /> Login
+            Login
           </button>
           <button
             type="button"
-            className={`chip ${mode === 'signup' ? 'chip--active' : ''}`}
+            className={`segmented__btn ${mode === 'signup' ? 'active' : ''}`}
             onClick={() => {
               setMode('signup');
               setErrorMsg('');
             }}
           >
-            <UserPlus size={14} /> Daftar Akun
+            Daftar Akun
           </button>
           <button
             type="button"
-            className={`chip ${mode === 'join' ? 'chip--active' : ''}`}
+            className={`segmented__btn ${mode === 'join' ? 'active' : ''}`}
             onClick={() => {
               setMode('join');
               setErrorMsg('');
             }}
           >
-            <Users size={14} /> Gabung Tim
+            Gabung Tim
           </button>
         </div>
 
