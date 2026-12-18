@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Copy, Download, FileSpreadsheet } from 'lucide-react';
+import { Copy, Download, FileSpreadsheet, TrendingUp } from 'lucide-react';
 import type {
   ObservationEntry,
   ParameterDefinition,
@@ -180,6 +180,35 @@ export function RekapPage({ project, parameters, entries, labelMode }: Props) {
             )}
           </>
         )}
+      </div>
+
+      {/* Coming Soon Spoiler: Analisis Statistik Otomatis */}
+      <div
+        className="card"
+        style={{
+          background: 'var(--gold-soft)',
+          borderColor: 'rgba(184, 134, 47, 0.32)',
+          display: 'flex',
+          alignItems: 'flex-start',
+          gap: 12,
+        }}
+      >
+        <div
+          className="cat-icon"
+          style={{ background: 'var(--surface)', color: 'var(--gold)', border: '1px solid rgba(184, 134, 47, 0.25)' }}
+        >
+          <TrendingUp size={19} />
+        </div>
+        <div style={{ minWidth: 0, flex: 1 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 4 }}>
+            <strong style={{ fontSize: 15 }}>Analisis Statistik Otomatis</strong>
+            <span className="badge badge--gold">SEGERA HADIR</span>
+          </div>
+          <div className="field-hint" style={{ color: 'var(--ink-soft)', lineHeight: 1.5 }}>
+            Hitung <strong>Uji F (ANOVA)</strong>, <strong>Koefisien Keragaman (KK)</strong>, serta uji lanjut{' '}
+            <strong>BNJ / DMRT 5%</strong> langsung dari data rekap tanpa perlu pindah ke SPSS.
+          </div>
+        </div>
       </div>
 
       {!selectedParam && mode !== 'mentah' ? (

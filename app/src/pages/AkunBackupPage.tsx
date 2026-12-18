@@ -5,13 +5,14 @@ import {
   ChevronRight,
   CloudUpload,
   Download,
-  FolderKanban,
+  ExternalLink,
   Globe,
-  HardDriveDownload,
+  Heart,
+  Info,
   LogOut,
+  MessageSquarePlus,
   Pencil,
   RefreshCw,
-  Smartphone,
   Trash2,
   Upload,
   UserCheck,
@@ -44,10 +45,14 @@ import {
 import { useToast } from '../components/Toast';
 import { ConfirmModal } from '../components/ConfirmModal';
 
+export type SettingCategory = 'akun_data' | 'tim' | 'tentang';
+
 interface Props {
   settings: AppSettings;
   projects: ResearchProject[];
   syncSnapshot: AutoSyncSnapshot;
+  activeCategory: SettingCategory | null;
+  onChangeCategory: (cat: SettingCategory | null) => void;
   onUpdateSettings: (patch: Partial<AppSettings>) => Promise<void>;
   onEditProject: (project: ResearchProject) => void;
   onDeleteProject: (projectId: string) => Promise<void>;
@@ -55,8 +60,6 @@ interface Props {
   onOpenTeamCollab: () => void;
   onNotifyUpdateAvailable: (info: UpdateAvailableInfo) => void;
 }
-
-type SettingCategory = 'akun' | 'tim' | 'backup' | 'app' | 'proyek';
 
 function getInitials(name: string): string {
   const parts = (name || 'AN').trim().split(/\s+/).filter(Boolean);
@@ -68,6 +71,8 @@ export function AkunBackupPage({
   settings,
   projects,
   syncSnapshot,
+  activeCategory,
+  onChangeCategory,
   onUpdateSettings,
   onEditProject,
   onDeleteProject,
@@ -76,7 +81,6 @@ export function AkunBackupPage({
   onNotifyUpdateAvailable,
 }: Props) {
   const { showToast } = useToast();
-  const [activeCategory, setActiveCategory] = useState<SettingCategory | null>(null);
   const [localNameInput, setLocalNameInput] = useState(settings.localProfile?.name || '');
   const [localInstInput, setLocalInstInput] = useState(settings.localProfile?.institution || '');
 
@@ -152,6 +156,7 @@ export function AkunBackupPage({
     clearCachedGoogleToken();
     setLocalNameInput('');
     setLocalInstInput('');
+    onChangeCategory(null);
     await onUpdateSettings({
       localProfile: null,
       session: null,
@@ -259,11 +264,9 @@ export function AkunBackupPage({
   };
 
   const categoryTitles: Record<SettingCategory, string> = {
-    akun: 'Akun & Profil',
+    akun_data: 'Akun, Backup & Proyek',
     tim: 'Kolaborasi Tim',
-    backup: 'Backup & Drive',
-    app: `Aplikasi v${APP_VERSION}`,
-    proyek: 'Daftar Proyek',
+    tentang: 'Tentang Aplikasi',
   };
 
   return (
@@ -299,20 +302,20 @@ export function AkunBackupPage({
 
           <span className="eyebrow" style={{ paddingLeft: 4, marginTop: 2 }}>Kategori Pengaturan</span>
 
-          <button type="button" className="cat-row" onClick={() => setActiveCategory('akun')}>
+          <button type="button" className="cat-row" onClick={() => onChangeCategory('akun_data')}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
               <div className="cat-icon" style={{ background: 'var(--leaf-soft)', color: 'var(--leaf)' }}>
                 <UserCheck size={20} />
               </div>
               <div>
-                <div style={{ fontWeight: 800, fontSize: 14.5 }}>Akun &amp; Profil</div>
-                <div className="field-hint">Info peneliti, hubungkan Google, &amp; keluar</div>
+                <div style={{ fontWeight: 800, fontSize: 14.5 }}>Akun, Backup &amp; Proyek</div>
+                <div className="field-hint">Profil peneliti, Google Drive, backup JSON, &amp; kelola {projects.length} proyek</div>
               </div>
             </div>
             <ChevronRight size={17} color="var(--ink-soft)" />
           </button>
 
-          <button type="button" className="cat-row" onClick={() => setActiveCategory('tim')}>
+          <button type="button" className="cat-row" onClick={() => onChangeCategory('tim')}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
               <div className="cat-icon" style={{ background: 'var(--gold-soft)', color: 'var(--gold)' }}>
                 <Users size={20} />
@@ -325,40 +328,14 @@ export function AkunBackupPage({
             <ChevronRight size={17} color="var(--ink-soft)" />
           </button>
 
-          <button type="button" className="cat-row" onClick={() => setActiveCategory('backup')}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <div className="cat-icon" style={{ background: 'var(--leaf-soft)', color: 'var(--leaf)' }}>
-                <HardDriveDownload size={20} />
-              </div>
-              <div>
-                <div style={{ fontWeight: 800, fontSize: 14.5 }}>Backup &amp; Pemulihan</div>
-                <div className="field-hint">Ekspor/impor JSON &amp; Google Drive pribadi</div>
-              </div>
-            </div>
-            <ChevronRight size={17} color="var(--ink-soft)" />
-          </button>
-
-          <button type="button" className="cat-row" onClick={() => setActiveCategory('app')}>
+          <button type="button" className="cat-row" onClick={() => onChangeCategory('tentang')}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
               <div className="cat-icon" style={{ background: 'var(--surface-muted)', color: 'var(--ink)' }}>
-                <Smartphone size={20} />
+                <Info size={20} />
               </div>
               <div>
-                <div style={{ fontWeight: 800, fontSize: 14.5 }}>Aplikasi &amp; Pembaruan</div>
-                <div className="field-hint">Versi v{APP_VERSION}, cek update, download APK</div>
-              </div>
-            </div>
-            <ChevronRight size={17} color="var(--ink-soft)" />
-          </button>
-
-          <button type="button" className="cat-row" onClick={() => setActiveCategory('proyek')}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <div className="cat-icon" style={{ background: 'var(--gold-soft)', color: 'var(--gold)' }}>
-                <FolderKanban size={20} />
-              </div>
-              <div>
-                <div style={{ fontWeight: 800, fontSize: 14.5 }}>Kelola Daftar Proyek</div>
-                <div className="field-hint">{projects.length} proyek tersimpan • Edit atau hapus</div>
+                <div style={{ fontWeight: 800, fontSize: 14.5 }}>Tentang Aplikasi</div>
+                <div className="field-hint">Versi v{APP_VERSION}, pembuat, saran masukan, &amp; dukungan</div>
               </div>
             </div>
             <ChevronRight size={17} color="var(--ink-soft)" />
@@ -367,105 +344,221 @@ export function AkunBackupPage({
       ) : (
         <>
           <div className="row-between">
-            <button type="button" className="btn btn--secondary btn--sm" onClick={() => setActiveCategory(null)}>
+            <button type="button" className="btn btn--secondary btn--sm" onClick={() => onChangeCategory(null)}>
               <ArrowLeft size={15} /> Kembali ke Kategori
             </button>
             <span className="badge badge--leaf">{categoryTitles[activeCategory]}</span>
           </div>
 
-          {activeCategory === 'akun' && (
-            <div className="card">
-              <div className="section-header">
-                <h2 style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>Akun &amp; Profil Peneliti</h2>
-                {settings.localProfile && (
-                  <span className="badge badge--leaf">
-                    {isGoogleLoggedIn ? 'Google Aktif' : settings.localProfile.authProvider === 'server' ? 'Terdaftar' : 'Lokal'}
-                  </span>
-                )}
-              </div>
-
-              {isGoogleLoggedIn && settings.localProfile ? (
-                <div className="card" style={{ background: 'var(--leaf-soft)', borderColor: 'rgba(63,125,74,0.28)' }}>
-                  <div className="row-between">
-                    <div>
-                      <div style={{ fontWeight: 800, fontSize: 16 }}>{settings.localProfile.name}</div>
-                      {settings.localProfile.email && <div className="field-hint">{settings.localProfile.email}</div>}
-                      <div className="field-hint" style={{ color: 'var(--leaf)', marginTop: 2 }}>
-                        Sudah masuk dengan Google &amp; sinkronisasi Drive aktif
-                      </div>
-                    </div>
-                    <button type="button" className="btn btn--rust btn--sm" onClick={handleLogoutProfile}>
-                      <LogOut size={14} /> Keluar
-                    </button>
-                  </div>
+          {activeCategory === 'akun_data' && (
+            <>
+              {/* Profil Peneliti */}
+              <div className="card">
+                <div className="section-header">
+                  <h2 style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>Akun &amp; Profil Peneliti</h2>
+                  {settings.localProfile && (
+                    <span className="badge badge--leaf">
+                      {isGoogleLoggedIn ? 'Google Aktif' : settings.localProfile.authProvider === 'server' ? 'Terdaftar' : 'Lokal'}
+                    </span>
+                  )}
                 </div>
-              ) : isAccountLoggedIn && settings.localProfile ? (
-                <>
-                  <div className="card" style={{ background: 'var(--leaf-soft)', borderColor: 'rgba(63,125,74,0.28)', marginBottom: 12 }}>
+
+                {isGoogleLoggedIn && settings.localProfile ? (
+                  <div className="card" style={{ background: 'var(--leaf-soft)', borderColor: 'rgba(63,125,74,0.28)' }}>
                     <div className="row-between">
                       <div>
                         <div style={{ fontWeight: 800, fontSize: 16 }}>{settings.localProfile.name}</div>
-                        {settings.localProfile.username && (
-                          <div className="field-hint mono">@{settings.localProfile.username}</div>
-                        )}
                         {settings.localProfile.email && <div className="field-hint">{settings.localProfile.email}</div>}
-                        {settings.localProfile.institution && (
-                          <div className="field-hint">{settings.localProfile.institution}</div>
-                        )}
+                        <div className="field-hint" style={{ color: 'var(--leaf)', marginTop: 2 }}>
+                          Sudah masuk dengan Google &amp; sinkronisasi Drive aktif
+                        </div>
                       </div>
                       <button type="button" className="btn btn--rust btn--sm" onClick={handleLogoutProfile}>
                         <LogOut size={14} /> Keluar
                       </button>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    className="btn btn--primary btn--full"
-                    onClick={handleGoogleSignInAndCollect}
-                    disabled={busy}
-                  >
-                    <Globe size={16} /> Hubungkan ke Google Drive
-                  </button>
-                </>
-              ) : (
-                <>
-                  <form onSubmit={handleSaveLocalProfile} style={{ marginBottom: 12 }}>
-                    <div className="grid-2">
-                      <div className="field-group" style={{ marginBottom: 8 }}>
-                        <label className="field-label">Nama Peneliti</label>
-                        <input
-                          className="input"
-                          required
-                          placeholder="Mis. Hafiz"
-                          value={localNameInput}
-                          onChange={(e) => setLocalNameInput(e.target.value)}
-                        />
-                      </div>
-                      <div className="field-group" style={{ marginBottom: 8 }}>
-                        <label className="field-label">Kampus / Instansi</label>
-                        <input
-                          className="input"
-                          placeholder="Agroteknologi"
-                          value={localInstInput}
-                          onChange={(e) => setLocalInstInput(e.target.value)}
-                        />
+                ) : isAccountLoggedIn && settings.localProfile ? (
+                  <>
+                    <div className="card" style={{ background: 'var(--leaf-soft)', borderColor: 'rgba(63,125,74,0.28)', marginBottom: 12 }}>
+                      <div className="row-between">
+                        <div>
+                          <div style={{ fontWeight: 800, fontSize: 16 }}>{settings.localProfile.name}</div>
+                          {settings.localProfile.username && (
+                            <div className="field-hint mono">@{settings.localProfile.username}</div>
+                          )}
+                          {settings.localProfile.email && <div className="field-hint">{settings.localProfile.email}</div>}
+                          {settings.localProfile.institution && (
+                            <div className="field-hint">{settings.localProfile.institution}</div>
+                          )}
+                        </div>
+                        <button type="button" className="btn btn--rust btn--sm" onClick={handleLogoutProfile}>
+                          <LogOut size={14} /> Keluar
+                        </button>
                       </div>
                     </div>
-                    <button type="submit" className="btn btn--secondary btn--sm btn--full">
-                      Simpan Profil Lokal
+                    <button
+                      type="button"
+                      className="btn btn--primary btn--full"
+                      onClick={handleGoogleSignInAndCollect}
+                      disabled={busy}
+                    >
+                      <Globe size={16} /> Hubungkan ke Google Drive
                     </button>
-                  </form>
+                  </>
+                ) : (
+                  <>
+                    <form onSubmit={handleSaveLocalProfile} style={{ marginBottom: 12 }}>
+                      <div className="grid-2">
+                        <div className="field-group" style={{ marginBottom: 8 }}>
+                          <label className="field-label">Nama Peneliti</label>
+                          <input
+                            className="input"
+                            required
+                            placeholder="Mis. Hafiz"
+                            value={localNameInput}
+                            onChange={(e) => setLocalNameInput(e.target.value)}
+                          />
+                        </div>
+                        <div className="field-group" style={{ marginBottom: 8 }}>
+                          <label className="field-label">Kampus / Instansi</label>
+                          <input
+                            className="input"
+                            placeholder="Agroteknologi"
+                            value={localInstInput}
+                            onChange={(e) => setLocalInstInput(e.target.value)}
+                          />
+                        </div>
+                      </div>
+                      <button type="submit" className="btn btn--secondary btn--sm btn--full">
+                        Simpan Profil Lokal
+                      </button>
+                    </form>
+                    <button
+                      type="button"
+                      className="btn btn--primary btn--full"
+                      onClick={handleGoogleSignInAndCollect}
+                      disabled={busy}
+                    >
+                      <Globe size={16} /> Masuk dengan Google &amp; Pulihkan Data
+                    </button>
+                  </>
+                )}
+              </div>
+
+              {/* Backup & Pemulihan Data */}
+              <div className="card">
+                <h2 style={{ margin: '0 0 12px', fontSize: 17, fontWeight: 800 }}>Backup &amp; Pemulihan Data</h2>
+
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".json,application/json"
+                  style={{ display: 'none' }}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    e.target.value = '';
+                    if (f) handleLocalImport(f);
+                  }}
+                />
+
+                <div className="grid-2" style={{ marginBottom: 14 }}>
                   <button
                     type="button"
-                    className="btn btn--primary btn--full"
-                    onClick={handleGoogleSignInAndCollect}
-                    disabled={busy}
+                    className="btn btn--secondary"
+                    onClick={async () => {
+                      await exportLocalBackupFile();
+                      showToast('File backup .json siap disimpan.', 'success');
+                    }}
                   >
-                    <Globe size={16} /> Masuk dengan Google &amp; Pulihkan Data
+                    <Download size={15} /> Ekspor Backup
                   </button>
-                </>
-              )}
-            </div>
+                  <button
+                    type="button"
+                    className="btn btn--secondary"
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    <Upload size={15} /> Impor Backup
+                  </button>
+                </div>
+
+                <div className="card" style={{ background: 'var(--surface-elevated)' }}>
+                  <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 8 }}>Backup Google Drive Pribadi</div>
+                  <label className="check-row" style={{ marginBottom: 10 }}>
+                    <input
+                      type="checkbox"
+                      checked={settings.driveAutoBackup}
+                      onChange={(e) => onUpdateSettings({ driveAutoBackup: e.target.checked })}
+                    />
+                    Otomatis backup ke Google Drive saat data berubah (selama sesi aktif)
+                  </label>
+                  {syncSnapshot.needsDriveReauth && settings.driveAutoBackup && (
+                    <div className="warning-banner" style={{ marginBottom: 10 }}>
+                      <div>
+                        Sesi Google Drive sudah kedaluwarsa. Ketuk <strong>Backup ke Drive</strong> untuk memperbarui izin otomatis.
+                      </div>
+                    </div>
+                  )}
+                  {settings.lastDriveBackupAt && (
+                    <div className="field-hint mono" style={{ marginBottom: 10 }}>
+                      Backup terakhir: {new Date(settings.lastDriveBackupAt).toLocaleString('id-ID')}
+                    </div>
+                  )}
+                  <div className="grid-2">
+                    <button type="button" className="btn btn--primary btn--sm" onClick={handleDriveBackup} disabled={busy}>
+                      <CloudUpload size={15} /> Backup ke Drive
+                    </button>
+                    <button type="button" className="btn btn--secondary btn--sm" onClick={handleDriveRestore} disabled={busy}>
+                      Pulihkan Drive
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Kelola Daftar Proyek */}
+              <div className="card">
+                <div className="section-header">
+                  <h2 style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>Kelola Daftar Proyek ({projects.length})</h2>
+                </div>
+                {projects.length === 0 ? (
+                  <div className="field-hint">Belum ada proyek tersimpan.</div>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    {projects.map((p) => (
+                      <div
+                        key={p.id}
+                        className="card"
+                        style={{ background: 'var(--surface-elevated)', padding: 12 }}
+                      >
+                        <div className="row-between">
+                          <div style={{ minWidth: 0 }}>
+                            <div style={{ fontWeight: 800, fontSize: 14.5 }}>{p.name}</div>
+                            <div className="field-hint mono">
+                              {p.commodity} • {p.designType} • {p.replications} ulangan
+                              {p.collabCode ? ` • ${p.collabCode}` : ''}
+                            </div>
+                          </div>
+                          <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                            <button type="button" className="icon-btn" onClick={() => onEditProject(p)} title="Edit proyek">
+                              <Pencil size={14} />
+                            </button>
+                            <button
+                              type="button"
+                              className="icon-btn"
+                              style={{ color: 'var(--rust)' }}
+                              onClick={() => setConfirmProject({ id: p.id, name: p.name })}
+                              title="Hapus proyek"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </>
           )}
 
           {activeCategory === 'tim' && (
@@ -485,186 +578,117 @@ export function AkunBackupPage({
             </div>
           )}
 
-          {activeCategory === 'backup' && (
-            <div className="card">
-              <h2 style={{ margin: '0 0 12px', fontSize: 17, fontWeight: 800 }}>Backup &amp; Pemulihan Data</h2>
-
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".json,application/json"
-                style={{ display: 'none' }}
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  e.target.value = '';
-                  if (f) handleLocalImport(f);
-                }}
-              />
-
-              <div className="grid-2" style={{ marginBottom: 14 }}>
-                <button
-                  type="button"
-                  className="btn btn--secondary"
-                  onClick={async () => {
-                    await exportLocalBackupFile();
-                    showToast('File backup .json siap disimpan.', 'success');
-                  }}
-                >
-                  <Download size={15} /> Ekspor Backup
-                </button>
-                <button
-                  type="button"
-                  className="btn btn--secondary"
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  <Upload size={15} /> Impor Backup
-                </button>
-              </div>
-
-              <div className="card" style={{ background: 'var(--surface-elevated)' }}>
-                <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 8 }}>Backup Google Drive Pribadi</div>
-                <label className="check-row" style={{ marginBottom: 10 }}>
-                  <input
-                    type="checkbox"
-                    checked={settings.driveAutoBackup}
-                    onChange={(e) => onUpdateSettings({ driveAutoBackup: e.target.checked })}
-                  />
-                  Otomatis backup ke Google Drive saat data berubah (selama sesi aktif)
-                </label>
-                {syncSnapshot.needsDriveReauth && settings.driveAutoBackup && (
-                  <div className="warning-banner" style={{ marginBottom: 10 }}>
-                    <div>
-                      Sesi Google Drive sudah kedaluwarsa. Ketuk <strong>Backup ke Drive</strong> untuk memperbarui izin otomatis.
-                    </div>
-                  </div>
-                )}
-                {settings.lastDriveBackupAt && (
-                  <div className="field-hint mono" style={{ marginBottom: 10 }}>
-                    Backup terakhir: {new Date(settings.lastDriveBackupAt).toLocaleString('id-ID')}
-                  </div>
-                )}
-                <div className="grid-2">
-                  <button type="button" className="btn btn--primary btn--sm" onClick={handleDriveBackup} disabled={busy}>
-                    <CloudUpload size={15} /> Backup ke Drive
-                  </button>
-                  <button type="button" className="btn btn--secondary btn--sm" onClick={handleDriveRestore} disabled={busy}>
-                    Pulihkan Drive
-                  </button>
+          {activeCategory === 'tentang' && (
+            <>
+              {/* Identitas Pembuat, Saran & Masukan, Donasi */}
+              <div className="card">
+                <div className="section-header">
+                  <h2 style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>Tentang AgroNote</h2>
+                  <span className="badge badge--leaf">v{APP_VERSION}</span>
                 </div>
-              </div>
-            </div>
-          )}
+                <p className="field-hint" style={{ marginTop: 0, marginBottom: 12, lineHeight: 1.55 }}>
+                  Aplikasi pencatatan penelitian lapangan agroteknologi (RAKL 1F &amp; 2F) — <em>offline-first</em>, kolaborasi tim, backup Google Drive, dan ekspor Excel berumus otomatis.
+                </p>
 
-          {activeCategory === 'app' && (
-            <div className="card">
-              <div className="section-header">
-                <h2 style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>Aplikasi &amp; Pembaruan</h2>
-                <span className="badge badge--leaf">v{APP_VERSION}</span>
-              </div>
-
-              <div className="grid-2" style={{ marginBottom: 10 }}>
-                <button type="button" className="btn btn--secondary" onClick={handleCheckUpdate} disabled={busy}>
-                  <RefreshCw size={14} /> Cek Update
-                </button>
-                <button type="button" className="btn btn--primary" onClick={handleDownloadApk} disabled={busy}>
-                  <Download size={14} /> Download APK
-                </button>
-              </div>
-
-              {!Capacitor.isNativePlatform() && (
-                <button
-                  type="button"
-                  className="btn btn--soft btn--full"
-                  onClick={() => {
-                    showToast('Mereset cache web tanpa menghapus data penelitian...', 'info');
-                    void applyWebUpdateAndResetCache();
-                  }}
-                >
-                  <RefreshCw size={14} /> Reset Cache Browser &amp; Muat Versi Baru
-                </button>
-              )}
-
-              {import.meta.env.DEV && (
-                <details style={{ marginTop: 14, fontSize: 13 }}>
-                  <summary style={{ cursor: 'pointer', fontWeight: 700, color: 'var(--ink-soft)' }}>
-                    Konfigurasi Developer (Mode Dev Lokal)
-                  </summary>
-                  <div style={{ marginTop: 12 }}>
-                    <div className="field-group">
-                      <label className="field-label">URL Server Template &amp; Tim</label>
-                      <input className="input mono" value={serverUrlInput} onChange={(e) => setServerUrlInput(e.target.value)} />
-                    </div>
-                    <div className="field-group">
-                      <label className="field-label">Google OAuth Client ID</label>
-                      <input className="input mono" value={clientIdInput} onChange={(e) => setClientIdInput(e.target.value)} />
-                    </div>
-                    <div className="field-group">
-                      <label className="field-label">GitHub Repository (owner/repo)</label>
-                      <input className="input mono" value={githubRepoInput} onChange={(e) => setGithubRepoInput(e.target.value)} />
-                    </div>
-                    <button
-                      type="button"
-                      className="btn btn--secondary btn--sm btn--full"
-                      onClick={async () => {
-                        await onUpdateSettings({
-                          serverUrl: serverUrlInput.trim(),
-                          googleClientId: clientIdInput.trim(),
-                          githubRepo: githubRepoInput.trim(),
-                        });
-                        showToast('Konfigurasi developer disimpan.', 'info');
-                      }}
-                    >
-                      Simpan Override
-                    </button>
+                <div className="card" style={{ background: 'var(--surface-elevated)', marginBottom: 12, padding: 12 }}>
+                  <div className="field-hint">Pengembang / Pembuat</div>
+                  <div style={{ fontWeight: 800, fontSize: 14.5, marginTop: 2 }}>Naufal Fadhil Hafizh (Upallee)</div>
+                  <div className="field-hint" style={{ marginTop: 4, display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+                    <a href="/privacy.html" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--leaf)', fontWeight: 600 }}>
+                      Privacy Policy
+                    </a>
+                    <a href="/terms.html" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--leaf)', fontWeight: 600 }}>
+                      Terms of Service
+                    </a>
                   </div>
-                </details>
-              )}
-            </div>
-          )}
+                </div>
 
-          {activeCategory === 'proyek' && (
-            <div className="card">
-              <div className="section-header">
-                <h2 style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>Kelola Daftar Proyek ({projects.length})</h2>
-              </div>
-              {projects.length === 0 ? (
-                <div className="field-hint">Belum ada proyek tersimpan.</div>
-              ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  {projects.map((p) => (
-                    <div
-                      key={p.id}
-                      className="card"
-                      style={{ background: 'var(--surface-elevated)', padding: 12 }}
-                    >
-                      <div className="row-between">
-                        <div style={{ minWidth: 0 }}>
-                          <div style={{ fontWeight: 800, fontSize: 14.5 }}>{p.name}</div>
-                          <div className="field-hint mono">
-                            {p.commodity} • {p.designType} • {p.replications} ulangan
-                            {p.collabCode ? ` • ${p.collabCode}` : ''}
-                          </div>
-                        </div>
-                        <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
-                          <button type="button" className="icon-btn" onClick={() => onEditProject(p)} title="Edit proyek">
-                            <Pencil size={14} />
-                          </button>
-                          <button
-                            type="button"
-                            className="icon-btn"
-                            style={{ color: 'var(--rust)' }}
-                            onClick={() => setConfirmProject({ id: p.id, name: p.name })}
-                            title="Hapus proyek"
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
+                  <a
+                    href={SYSTEM_CONFIG.feedbackUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn btn--secondary btn--full"
+                    style={{ textDecoration: 'none' }}
+                  >
+                    <MessageSquarePlus size={16} /> Saran &amp; Masukan (Google Form)
+                    <ExternalLink size={14} style={{ opacity: 0.65 }} />
+                  </a>
+                  <a
+                    href={SYSTEM_CONFIG.donationUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn btn--primary btn--full"
+                    style={{ textDecoration: 'none' }}
+                  >
+                    <Heart size={16} /> Dukung Pengembang (Trakteer)
+                    <ExternalLink size={14} style={{ opacity: 0.8 }} />
+                  </a>
                 </div>
-              )}
-            </div>
+              </div>
+
+              {/* Pembaruan Aplikasi */}
+              <div className="card">
+                <h2 style={{ margin: '0 0 10px', fontSize: 16.5, fontWeight: 800 }}>Pembaruan Aplikasi</h2>
+                <div className="grid-2" style={{ marginBottom: 10 }}>
+                  <button type="button" className="btn btn--secondary" onClick={handleCheckUpdate} disabled={busy}>
+                    <RefreshCw size={14} /> Cek Update
+                  </button>
+                  <button type="button" className="btn btn--primary" onClick={handleDownloadApk} disabled={busy}>
+                    <Download size={14} /> Download APK
+                  </button>
+                </div>
+
+                {!Capacitor.isNativePlatform() && (
+                  <button
+                    type="button"
+                    className="btn btn--soft btn--full"
+                    onClick={() => {
+                      showToast('Mereset cache web tanpa menghapus data penelitian...', 'info');
+                      void applyWebUpdateAndResetCache();
+                    }}
+                  >
+                    <RefreshCw size={14} /> Reset Cache Browser &amp; Muat Versi Baru
+                  </button>
+                )}
+
+                {import.meta.env.DEV && (
+                  <details style={{ marginTop: 14, fontSize: 13 }}>
+                    <summary style={{ cursor: 'pointer', fontWeight: 700, color: 'var(--ink-soft)' }}>
+                      Konfigurasi Developer (Mode Dev Lokal)
+                    </summary>
+                    <div style={{ marginTop: 12 }}>
+                      <div className="field-group">
+                        <label className="field-label">URL Server Template &amp; Tim</label>
+                        <input className="input mono" value={serverUrlInput} onChange={(e) => setServerUrlInput(e.target.value)} />
+                      </div>
+                      <div className="field-group">
+                        <label className="field-label">Google OAuth Client ID</label>
+                        <input className="input mono" value={clientIdInput} onChange={(e) => setClientIdInput(e.target.value)} />
+                      </div>
+                      <div className="field-group">
+                        <label className="field-label">GitHub Repository (owner/repo)</label>
+                        <input className="input mono" value={githubRepoInput} onChange={(e) => setGithubRepoInput(e.target.value)} />
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn--secondary btn--sm btn--full"
+                        onClick={async () => {
+                          await onUpdateSettings({
+                            serverUrl: serverUrlInput.trim(),
+                            googleClientId: clientIdInput.trim(),
+                            githubRepo: githubRepoInput.trim(),
+                          });
+                          showToast('Konfigurasi developer disimpan.', 'info');
+                        }}
+                      >
+                        Simpan Override
+                      </button>
+                    </div>
+                  </details>
+                )}
+              </div>
+            </>
           )}
         </>
       )}

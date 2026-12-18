@@ -186,6 +186,11 @@ button, input, select, textarea {
   to { transform: scale(1.04); }
 }
 
+@keyframes spin360 {
+  to { transform: rotate(360deg); }
+}
+.spin-anim { animation: spin360 0.9s linear infinite; }
+
 /* Shell & Top Bar */
 .app-shell {
   min-height: 100dvh;
@@ -959,3 +964,43 @@ button, input, select, textarea {
 }
 .check-row { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; cursor: pointer; }
 .check-row input { width: 18px; height: 18px; accent-color: var(--leaf); }
+
+/* Riwayat Daily Timeline */
+.timeline-group { display: flex; flex-direction: column; gap: 8px; }
+.timeline-date {
+  font-size: 11.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-soft);
+  padding-left: 2px;
+}
+.timeline-list {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-left: 20px;
+}
+.timeline-list::before {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: 16px;
+  bottom: 16px;
+  width: 2px;
+  background: var(--border-strong);
+  border-radius: 2px;
+}
+.timeline-item { position: relative; }
+.timeline-dot {
+  position: absolute;
+  left: -18px;
+  top: 20px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--leaf);
+  border: 2px solid var(--bg);
+  box-shadow: 0 0 0 1px var(--leaf);
+}

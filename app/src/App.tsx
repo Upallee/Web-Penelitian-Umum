@@ -1,14 +1,19 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense } from 'react';
+import { App as CapApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { registerSW } from 'virtual:pwa-register';
 import {
+  AlertTriangle,
   BarChart3,
   ClipboardList,
   Clock,
   Home,
+  Loader2,
   Moon,
   Settings,
   Sun,
+  X,
 } from 'lucide-react';
 import { db, DEFAULT_SETTINGS, getAppSettings, updateAppSettings } from './db/dexieDb';
 import type {
@@ -20,13 +25,17 @@ import type {
   ResearchProject,
 } from './types/research';
 import {
+  detectPlatform,
   identifyUserTelemetry,
+  isStandalonePwa,
   joinCollabRoom,
   loginAccount,
   publishParameterTemplate,
   registerAccount,
   type CollabRoomSnapshot,
 } from './services/serverApi';
+import type { BeforeInstallPromptEvent } from './components/InstallGuideModal';
+import type { SettingCategory } from './pages/AkunBackupPage';
 import { SYSTEM_CONFIG } from './services/appConfig';
 import { persistGoogleSessionAndTelemetry } from './services/authSessionHelper';
 import { autoSyncService, type AutoSyncSnapshot } from './services/autoSyncService';
@@ -60,6 +69,7 @@ const ProjectWizardModal = lazy(() => import('./components/ProjectWizardModal').
 const ParameterBankModal = lazy(() => import('./components/ParameterBankModal').then((m) => ({ default: m.ParameterBankModal })));
 const ParameterBuilderModal = lazy(() => import('./components/ParameterBuilderModal').then((m) => ({ default: m.ParameterBuilderModal })));
 const PlantStatusModal = lazy(() => import('./components/PlantStatusModal').then((m) => ({ default: m.PlantStatusModal })));
+const InstallGuideModal = lazy(() => import('./components/InstallGuideModal').then((m) => ({ default: m.InstallGuideModal })));
 
 type TabKey = 'beranda' | 'input' | 'rekap' | 'riwayat' | 'akun';
 
@@ -102,6 +112,11 @@ function AppContent() {
 
   const [updateInfo, setUpdateInfo] = useState<UpdateAvailableInfo | null>(null);
   const [updatingApp, setUpdatingApp] = useState(false);
+  const [deferredInstallPrompt, setDeferredInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [installGuideOpen, setInstallGuideOpen] = useState(false);
+  const [akunCategory, setAkunCategory] = useState<SettingCategory | null>(null);
+  const [exitConfirmOpen, setExitConfirmOpen] = useState(false);
+  const [exitingWithBackup, setExitingWithBackup] = useState(false);
   const [syncSnapshot, setSyncSnapshot] = useState<AutoSyncSnapshot>(() => autoSyncService.getSnapshot());
   const swUpdateRef = useRef<((reloadPage?: boolean) => Promise<void>) | undefined>(undefined);
 
@@ -202,6 +217,12 @@ function AppContent() {
     });
 
     if (!Capacitor.isNativePlatform()) {
+      const handleBeforeInstall = (e: Event) => {
+        e.preventDefault();
+        setDeferredInstallPrompt(e as BeforeInstallPromptEvent);
+      };
+      window.addEventListener('beforeinstallprompt', handleBeforeInstall);
+
       const updateSW = registerSW({
         onNeedRefresh() {
           setUpdateInfo({
@@ -212,10 +233,27 @@ function AppContent() {
         },
       });
       swUpdateRef.current = updateSW;
+
+      return () => {
+        clearTimeout(timer);
+        window.removeEventListener('beforeinstallprompt', handleBeforeInstall);
+      };
     }
 
     return () => clearTimeout(timer);
   }, [loadAll, showToast]);
+
+  useEffect(() => {
+    if (!settingsLoaded || !settings.hasSeenOpening) return;
+    if (Capacitor.isNativePlatform() || isStandalonePwa()) return;
+    try {
+      if (!localStorage.getItem('agronote_install_guide_seen')) {
+        setInstallGuideOpen(true);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [settingsLoaded, settings.hasSeenOpening]);
 
   useEffect(() => {
     const unsub = autoSyncService.subscribe(setSyncSnapshot);
@@ -390,6 +428,129 @@ function AppContent() {
     }
   };
 
+  const backHandlerRef = useRef<() => void>(() => {});
+  backHandlerRef.current = () => {
+    if (exitingWithBackup) return;
+    if (exitConfirmOpen) {
+      setExitConfirmOpen(false);
+      return;
+    }
+    if (updateInfo) {
+      setUpdateInfo(null);
+      return;
+    }
+    if (installGuideOpen) {
+      setInstallGuideOpen(false);
+      return;
+    }
+    if (plantStatusOpen) {
+      setPlantStatusOpen(false);
+      return;
+    }
+    if (teamCollabOpen) {
+      setTeamCollabOpen(false);
+      return;
+    }
+    if (builderOpen) {
+      setBuilderOpen(false);
+      return;
+    }
+    if (bankModalOpen) {
+      setBankModalOpen(false);
+      return;
+    }
+    if (projectWizardOpen) {
+      setProjectWizardOpen(false);
+      setEditingProject(null);
+      return;
+    }
+    if (!settings.hasSeenOpening) {
+      setExitConfirmOpen(true);
+      return;
+    }
+    if (activeParamId) {
+      setActiveParamId(null);
+      setInitialFormTarget(undefined);
+      return;
+    }
+    if (tab === 'akun' && akunCategory !== null) {
+      setAkunCategory(null);
+      return;
+    }
+    if (tab !== 'beranda') {
+      setTab('beranda');
+      return;
+    }
+    setExitConfirmOpen(true);
+  };
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    const handlePromise = CapApp.addListener('backButton', () => {
+      backHandlerRef.current();
+    });
+    return () => {
+      void handlePromise.then((h) => h.remove());
+    };
+  }, []);
+
+  const handleConfirmExitWithBackup = async () => {
+    setExitingWithBackup(true);
+    try {
+      await Promise.race([
+        autoSyncService.flushNow().catch(() => undefined),
+        new Promise((resolve) => setTimeout(resolve, 3500)),
+      ]);
+    } finally {
+      setExitingWithBackup(false);
+      setExitConfirmOpen(false);
+      if (Capacitor.isNativePlatform()) {
+        await CapApp.exitApp();
+      }
+    }
+  };
+
+  const exitConfirmModal = exitConfirmOpen ? (
+    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="exit-modal-title">
+      <div className="modal-sheet" style={{ maxWidth: 420 }}>
+        <div className="section-header" style={{ marginBottom: 10 }}>
+          <h2 id="exit-modal-title" style={{ margin: 0, fontSize: 17, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 8 }}>
+            <AlertTriangle size={19} color="var(--gold)" /> Keluar dari AgroNote?
+          </h2>
+          <button
+            type="button"
+            className="icon-btn"
+            disabled={exitingWithBackup}
+            onClick={() => setExitConfirmOpen(false)}
+            aria-label="Tutup"
+          >
+            <X size={16} />
+          </button>
+        </div>
+        {exitingWithBackup ? (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 0 6px', fontSize: 14, fontWeight: 600 }}>
+            <Loader2 size={18} className="spin-anim" />
+            <span>Menyimpan &amp; mencadangkan data terakhir...</span>
+          </div>
+        ) : (
+          <>
+            <p style={{ margin: '0 0 16px', fontSize: 13.5, lineHeight: 1.55, color: 'var(--ink-soft)' }}>
+              Apakah Anda ingin keluar dari aplikasi? Jika ada antrean sinkronisasi/backup Google Drive aktif, aplikasi akan mencoba mencadangkan data terakhir sebelum menutup.
+            </p>
+            <div className="grid-2">
+              <button type="button" className="btn btn--secondary" onClick={() => setExitConfirmOpen(false)}>
+                Batal
+              </button>
+              <button type="button" className="btn btn--primary" onClick={() => void handleConfirmExitWithBackup()}>
+                Ya, Keluar
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  ) : null;
+
   if (splashVisible || !settingsLoaded) {
     return (
       <OpeningScreen
@@ -482,6 +643,7 @@ function AppContent() {
           onUpdateNow={handleUpdateNow}
           onLater={() => setUpdateInfo(null)}
         />
+        {exitConfirmModal}
       </>
     );
   }
@@ -662,6 +824,8 @@ function AppContent() {
             settings={settings}
             projects={projects}
             syncSnapshot={syncSnapshot}
+            activeCategory={akunCategory}
+            onChangeCategory={setAkunCategory}
             onUpdateSettings={handleUpdateSettings}
             onEditProject={(proj) => {
               setEditingProject(proj);
@@ -731,6 +895,7 @@ function AppContent() {
             className={`dock-btn ${tab === 'akun' && !activeParam ? 'active' : ''}`}
             onClick={() => {
               setActiveParamId(null);
+              setAkunCategory(null);
               setTab('akun');
             }}
           >
@@ -822,6 +987,25 @@ function AppContent() {
             onSaveStatus={handleSavePlantStatus}
           />
         )}
+
+        <InstallGuideModal
+          open={installGuideOpen}
+          platform={detectPlatform()}
+          deferredPrompt={deferredInstallPrompt}
+          githubRepo={settings.githubRepo || SYSTEM_CONFIG.githubRepo}
+          onClose={() => {
+            setInstallGuideOpen(false);
+            try {
+              localStorage.setItem('agronote_install_guide_seen', '1');
+            } catch {
+              // ignore
+            }
+          }}
+          onInstalled={() => {
+            setDeferredInstallPrompt(null);
+            showToast('AgroNote berhasil dipasang di perangkat Anda!', 'success');
+          }}
+        />
       </Suspense>
 
       <UpdatePromptModal
@@ -830,6 +1014,8 @@ function AppContent() {
         onUpdateNow={handleUpdateNow}
         onLater={() => setUpdateInfo(null)}
       />
+
+      {exitConfirmModal}
     </div>
   );
 }

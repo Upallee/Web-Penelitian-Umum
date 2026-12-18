@@ -12,13 +12,36 @@ import type {
   UserSession,
 } from '../types/research';
 
-export function detectPlatform(): 'android' | 'ios_pwa' | 'web' {
+export type ClientPlatform =
+  | 'android_app'
+  | 'android_web'
+  | 'ios'
+  | 'mac'
+  | 'windows'
+  | 'web';
+
+export function detectPlatform(): ClientPlatform {
   if (Capacitor.isNativePlatform()) {
-    return Capacitor.getPlatform() === 'android' ? 'android' : 'web';
+    return Capacitor.getPlatform() === 'android' ? 'android_app' : 'web';
   }
   const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
-  if (/iPhone|iPad|iPod/i.test(ua)) return 'ios_pwa';
+  const touchPoints = typeof navigator !== 'undefined' ? navigator.maxTouchPoints || 0 : 0;
+  if (/iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && touchPoints > 1)) {
+    return 'ios';
+  }
+  if (/Android/i.test(ua)) return 'android_web';
+  if (/Macintosh|Mac OS X/i.test(ua)) return 'mac';
+  if (/Windows/i.test(ua)) return 'windows';
   return 'web';
+}
+
+export function isStandalonePwa(): boolean {
+  if (typeof window === 'undefined') return false;
+  const nav = window.navigator as Navigator & { standalone?: boolean };
+  return (
+    Boolean(nav.standalone) ||
+    window.matchMedia?.('(display-mode: standalone)').matches === true
+  );
 }
 
 function normalizeBaseUrl(url: string): string {

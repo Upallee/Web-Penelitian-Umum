@@ -23,4 +23,6 @@ export const SYSTEM_CONFIG = {
   googleClientId: (import.meta.env?.VITE_GOOGLE_CLIENT_ID || '').trim(),
   githubRepo: (import.meta.env?.VITE_GITHUB_REPO || '').trim() || inferGithubRepoFromLocation(),
   webAppUrl: inferWebAppUrl(),
+  feedbackUrl: 'https://forms.gle/pbtWtRTHDvyQGmcE9',
+  donationUrl: 'https://trakteer.id/upallee/tip',
 };
