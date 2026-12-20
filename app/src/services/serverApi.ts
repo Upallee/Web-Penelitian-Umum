@@ -282,3 +282,42 @@ export async function syncCollabRoom(
     }
   );
 }
+
+export interface UserSyncProjectPayload {
+  project: ResearchProject;
+  parameters: ParameterDefinition[];
+  entries: ObservationEntry[];
+  plantStatuses: PlantStatusRecord[];
+}
+
+export interface UserSyncAuth {
+  bearerToken?: string | null;
+  googleAccessToken?: string | null;
+  refreshSessionToken?: string | null;
+}
+
+export async function syncUserProjects(
+  serverUrl: string,
+  auth: UserSyncAuth,
+  projects: UserSyncProjectPayload[]
+): Promise<{
+  ok: boolean;
+  syncedAt: string;
+  projects: UserSyncProjectPayload[];
+}> {
+  const base = normalizeBaseUrl(serverUrl);
+  if (!base) throw new Error('URL server belum diatur.');
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (auth.bearerToken) {
+    headers.Authorization = `Bearer ${auth.bearerToken}`;
+  }
+  return fetchJson(`${base}/api/sync/user`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      googleAccessToken: auth.googleAccessToken || undefined,
+      refreshSessionToken: auth.refreshSessionToken || undefined,
+      projects,
+    }),
+  });
+}

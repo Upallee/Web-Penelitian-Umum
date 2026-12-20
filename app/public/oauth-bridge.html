@@ -20,16 +20,17 @@
     (function () {
       var hash = window.location.hash || '';
       var search = window.location.search || '';
-      var params = new URLSearchParams(hash.replace(/^#/, ''));
-      var state = params.get('state') || '';
+      var hashParams = new URLSearchParams(hash.replace(/^#/, ''));
+      var searchParams = new URLSearchParams(search.replace(/^\?/, ''));
+      var state = searchParams.get('state') || hashParams.get('state') || '';
       var fallback = document.getElementById('fallback-link');
 
       if (state.indexOf('android_app') === 0) {
-        var deepLink = 'id.agronote.app://oauth' + hash + search;
+        var deepLink = 'id.agronote.app://oauth' + search + hash;
         fallback.href = deepLink;
         window.location.replace(deepLink);
       } else {
-        var webUrl = '/' + hash + search;
+        var webUrl = '/' + search + hash;
         fallback.href = webUrl;
         window.location.replace(webUrl);
       }

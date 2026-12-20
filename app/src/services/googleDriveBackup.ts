@@ -5,6 +5,8 @@ import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import { db } from '../db/dexieDb';
 import { SYSTEM_CONFIG } from './appConfig';
+import { buildProjectExcelBytes } from './rekapEngine';
+import { dataUrlToBlob } from '../utils/photoUtils';
 import type {
   ObservationEntry,
   ParameterDefinition,
@@ -105,6 +107,7 @@ export async function exportLocalBackupFile(): Promise<void> {
 // Menghindari bug popup /gsi/transform blank putih di Mobile PWA & WebView
 // ────────────────────────────────────────────────────────────
 const TOKEN_CACHE_KEY = 'agronote_google_token_cache';
+const REFRESH_SESSION_KEY = 'agronote_google_refresh_session';
 const PENDING_ACTION_KEY = 'agronote_google_pending_action';
 const OAUTH_SCOPES =
   'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/userinfo.profile https://www.googleapis.com/auth/userinfo.email';
@@ -112,6 +115,10 @@ const OAUTH_SCOPES =
 export type GooglePendingAction = 'login' | 'backup' | 'restore';
 
 export const OAUTH_REDIRECT_STARTED = 'OAUTH_REDIRECT_STARTED';
+
+function resolveServerBase(serverUrl?: string): string {
+  return (serverUrl || SYSTEM_CONFIG.serverUrl || '').trim().replace(/\/+$/, '');
+}
 
 function saveCachedToken(token: string, expiresInSec = 3500): void {
   try {
@@ -121,6 +128,23 @@ function saveCachedToken(token: string, expiresInSec = 3500): void {
     localStorage.setItem(TOKEN_CACHE_KEY, payload);
   } catch {
     // ignore storage errors
+  }
+}
+
+export function saveRefreshSessionToken(refreshSessionToken?: string | null): void {
+  try {
+    if (!refreshSessionToken) return;
+    localStorage.setItem(REFRESH_SESSION_KEY, refreshSessionToken);
+  } catch {
+    // ignore
+  }
+}
+
+export function getRefreshSessionToken(): string | null {
+  try {
+    return localStorage.getItem(REFRESH_SESSION_KEY);
+  } catch {
+    return null;
   }
 }
 
@@ -142,9 +166,82 @@ export function clearCachedGoogleToken(): void {
   try {
     sessionStorage.removeItem(TOKEN_CACHE_KEY);
     localStorage.removeItem(TOKEN_CACHE_KEY);
+    localStorage.removeItem(REFRESH_SESSION_KEY);
   } catch {
     // ignore
   }
+}
+
+export async function exchangeGoogleAuthCode(
+  code: string,
+  serverUrl?: string
+): Promise<{
+  accessToken: string;
+  expiresIn: number;
+  refreshSessionToken?: string;
+  profile: { name: string; email: string };
+}> {
+  const base = resolveServerBase(serverUrl);
+  if (!base) {
+    throw new Error('URL Server (VITE_SERVER_URL) belum dikonfigurasi untuk menukar kode Google OAuth.');
+  }
+  const redirectUri = resolveRedirectUri(serverUrl);
+  const res = await fetch(`${base}/api/google/exchange`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code, redirectUri }),
+  });
+  const data = (await res.json().catch(() => ({}))) as {
+    accessToken?: string;
+    expiresIn?: number;
+    refreshSessionToken?: string;
+    profile?: { name: string; email: string };
+    error?: string;
+  };
+  if (!res.ok || !data.accessToken) {
+    throw new Error(data.error || 'Gagal menukar kode OAuth Google di server.');
+  }
+  saveCachedToken(data.accessToken, data.expiresIn || 3500);
+  if (data.refreshSessionToken) {
+    saveRefreshSessionToken(data.refreshSessionToken);
+  }
+  return {
+    accessToken: data.accessToken,
+    expiresIn: data.expiresIn || 3500,
+    refreshSessionToken: data.refreshSessionToken,
+    profile: data.profile || { name: 'Pengguna Google', email: '' },
+  };
+}
+
+export async function getValidGoogleAccessToken(serverUrl?: string): Promise<string | null> {
+  const cached = getCachedGoogleToken();
+  if (cached) return cached;
+
+  const refreshSessionToken = getRefreshSessionToken();
+  const base = resolveServerBase(serverUrl);
+  if (!refreshSessionToken || !base) return null;
+
+  try {
+    const res = await fetch(`${base}/api/google/refresh`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refreshSessionToken }),
+    });
+    if (!res.ok) {
+      if (res.status === 401) {
+        localStorage.removeItem(REFRESH_SESSION_KEY);
+      }
+      return null;
+    }
+    const data = (await res.json()) as { accessToken?: string; expiresIn?: number };
+    if (data.accessToken) {
+      saveCachedToken(data.accessToken, data.expiresIn || 3500);
+      return data.accessToken;
+    }
+  } catch {
+    // offline or transient error
+  }
+  return null;
 }
 
 function resolveRedirectUri(serverUrl?: string): string {
@@ -162,7 +259,8 @@ function buildGoogleAuthUrl(clientId: string, redirectUri: string, state: string
   const params = new URLSearchParams({
     client_id: clientId.trim(),
     redirect_uri: redirectUri,
-    response_type: 'token',
+    response_type: 'code',
+    access_type: 'offline',
     scope: OAUTH_SCOPES,
     include_granted_scopes: 'true',
     prompt: 'select_account consent',
@@ -180,8 +278,8 @@ export async function requestGoogleDriveToken(
   }
 
   if (!options?.forceFresh) {
-    const cached = getCachedGoogleToken();
-    if (cached) return cached;
+    const valid = await getValidGoogleAccessToken(options?.serverUrl);
+    if (valid) return valid;
   }
 
   const redirectUri = resolveRedirectUri(options?.serverUrl);
@@ -229,13 +327,31 @@ export async function requestGoogleDriveToken(
       } catch {
         // ignore if already closed
       }
-      const hashPart = url.includes('#') ? url.split('#')[1] : url.split('?')[1] || '';
-      const params = new URLSearchParams(hashPart);
-      const token = params.get('access_token');
-      const err = params.get('error');
-      const expiresIn = Number(params.get('expires_in') || '3500');
-      if (err || !token) {
+      const queryPart = url.includes('?') ? url.split('?')[1].split('#')[0] : '';
+      const hashPart = url.includes('#') ? url.split('#')[1] : '';
+      const queryParams = new URLSearchParams(queryPart);
+      const hashParams = new URLSearchParams(hashPart);
+
+      const err = queryParams.get('error') || hashParams.get('error');
+      const code = queryParams.get('code');
+      const token = hashParams.get('access_token') || queryParams.get('access_token');
+      const expiresIn = Number(hashParams.get('expires_in') || queryParams.get('expires_in') || '3500');
+
+      if (err) {
         reject(new Error(err || 'Izin Google ditolak atau gagal.'));
+        return;
+      }
+      if (code) {
+        try {
+          const exchanged = await exchangeGoogleAuthCode(code, options?.serverUrl);
+          resolve(exchanged.accessToken);
+        } catch (exchangeErr) {
+          reject(exchangeErr);
+        }
+        return;
+      }
+      if (!token) {
+        reject(new Error('Izin Google ditolak atau gagal.'));
         return;
       }
       saveCachedToken(token, expiresIn);
@@ -263,21 +379,27 @@ export async function requestGoogleDriveToken(
 
 export function consumeGoogleOAuthRedirectFromUrl(): {
   accessToken: string | null;
+  code: string | null;
   error: string | null;
   pendingAction: GooglePendingAction;
 } {
   if (typeof window === 'undefined') {
-    return { accessToken: null, error: null, pendingAction: 'login' };
+    return { accessToken: null, code: null, error: null, pendingAction: 'login' };
   }
+  const search = window.location.search || '';
   const hash = window.location.hash || '';
-  if (!hash.includes('access_token=') && !hash.includes('error=')) {
-    return { accessToken: null, error: null, pendingAction: 'login' };
+  const hasSearchAuth = search.includes('code=') || search.includes('error=');
+  const hasHashAuth = hash.includes('access_token=') || hash.includes('error=');
+  if (!hasSearchAuth && !hasHashAuth) {
+    return { accessToken: null, code: null, error: null, pendingAction: 'login' };
   }
 
-  const params = new URLSearchParams(hash.replace(/^#/, ''));
-  const accessToken = params.get('access_token');
-  const error = params.get('error');
-  const expiresIn = Number(params.get('expires_in') || '3500');
+  const searchParams = new URLSearchParams(search);
+  const hashParams = new URLSearchParams(hash.replace(/^#/, ''));
+  const code = searchParams.get('code');
+  const accessToken = hashParams.get('access_token') || searchParams.get('access_token');
+  const error = searchParams.get('error') || hashParams.get('error');
+  const expiresIn = Number(hashParams.get('expires_in') || '3500');
 
   let pendingAction: GooglePendingAction = 'login';
   try {
@@ -288,14 +410,17 @@ export function consumeGoogleOAuthRedirectFromUrl(): {
     // ignore
   }
 
-  // Clean token from address bar immediately
-  window.history.replaceState({}, document.title, window.location.pathname + window.location.search);
+  // Clean auth params from address bar immediately
+  ['code', 'state', 'scope', 'authuser', 'prompt', 'error'].forEach((k) => searchParams.delete(k));
+  const cleanSearch = searchParams.toString();
+  const nextUrl = window.location.pathname + (cleanSearch ? `?${cleanSearch}` : '');
+  window.history.replaceState({}, document.title, nextUrl);
 
   if (accessToken) {
     saveCachedToken(accessToken, expiresIn);
   }
 
-  return { accessToken, error, pendingAction };
+  return { accessToken, code, error, pendingAction };
 }
 
 export async function fetchGoogleUserProfile(accessToken: string): Promise<{
@@ -354,66 +479,112 @@ export async function signInWithGoogleAndCollectSave(
   return completeGoogleLoginWithToken(accessToken);
 }
 
+const DRIVE_ROOT_FOLDER = 'AgroNote';
+const DRIVE_SYSTEM_FOLDER = '_Backup_Sistem';
+const DRIVE_DOCS_FOLDER = 'Dokumentasi';
 const DRIVE_BACKUP_FILENAME = 'AgroNote_AutoBackup.json';
 
-async function findExistingDriveBackupFile(accessToken: string): Promise<string | null> {
-  const q = encodeURIComponent(`name='${DRIVE_BACKUP_FILENAME}' and trashed=false`);
+function sanitizeDriveName(name: string, fallback = 'Tanpa Nama'): string {
+  const cleaned = (name || '')
+    .replace(/[\\/:*?"<>|]/g, '_')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return cleaned || fallback;
+}
+
+function escapeDriveQuery(val: string): string {
+  return val.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+}
+
+export async function ensureDriveFolder(
+  accessToken: string,
+  name: string,
+  parentId?: string
+): Promise<string> {
+  const safeName = sanitizeDriveName(name);
+  const parentClause = parentId ? ` and '${escapeDriveQuery(parentId)}' in parents` : ` and 'root' in parents`;
+  const q = encodeURIComponent(
+    `name='${escapeDriveQuery(safeName)}' and mimeType='application/vnd.google-apps.folder' and trashed=false${parentClause}`
+  );
+  const searchRes = await fetch(
+    `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)&spaces=drive`,
+    { headers: { Authorization: `Bearer ${accessToken}` } }
+  );
+  if (!searchRes.ok) {
+    throw new Error(`Gagal memeriksa folder "${safeName}" di Google Drive.`);
+  }
+  const searchData = (await searchRes.json()) as { files?: { id: string }[] };
+  if (searchData.files?.[0]?.id) {
+    return searchData.files[0].id;
+  }
+
+  const createRes = await fetch('https://www.googleapis.com/drive/v3/files', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      name: safeName,
+      mimeType: 'application/vnd.google-apps.folder',
+      ...(parentId ? { parents: [parentId] } : {}),
+    }),
+  });
+  if (!createRes.ok) {
+    throw new Error(`Gagal membuat folder "${safeName}" di Google Drive.`);
+  }
+  const created = (await createRes.json()) as { id: string };
+  return created.id;
+}
+
+async function findFileInFolder(
+  accessToken: string,
+  name: string,
+  parentId?: string
+): Promise<string | null> {
+  const parentClause = parentId ? ` and '${escapeDriveQuery(parentId)}' in parents` : '';
+  const q = encodeURIComponent(
+    `name='${escapeDriveQuery(name)}' and mimeType!='application/vnd.google-apps.folder' and trashed=false${parentClause}`
+  );
   const res = await fetch(
     `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)&spaces=drive`,
     { headers: { Authorization: `Bearer ${accessToken}` } }
   );
-  if (!res.ok) throw new Error('Gagal mencari file backup di Google Drive.');
+  if (!res.ok) throw new Error('Gagal mencari file di Google Drive.');
   const data = (await res.json()) as { files?: { id: string }[] };
   return data.files?.[0]?.id || null;
 }
 
-export const EMPTY_BACKUP_PROTECTED_ERROR =
-  'Data lokal masih kosong (0 proyek & 0 entri). Backup dibatalkan otomatis agar file backup Anda di Google Drive tidak tertimpa data kosong.';
-
-export async function uploadBackupToGoogleDrive(
+async function uploadMultipartToDrive(
   accessToken: string,
-  options?: { allowEmptyOverwrite?: boolean }
-): Promise<{ fileId: string; timestamp: string }> {
-  const bundle = await buildBackupBundle();
-  const content = JSON.stringify(bundle);
-  const existingId = await findExistingDriveBackupFile(accessToken);
-
-  const isLocalEmpty =
-    bundle.projects.length === 0 &&
-    bundle.parameters.length === 0 &&
-    bundle.entries.length === 0 &&
-    bundle.plantStatuses.length === 0;
-
-  if (existingId && isLocalEmpty && !options?.allowEmptyOverwrite) {
-    throw new Error(EMPTY_BACKUP_PROTECTED_ERROR);
+  options: {
+    name: string;
+    mimeType: string;
+    parentId?: string;
+    existingId?: string | null;
+    bodyBlob: Blob;
+  }
+): Promise<string> {
+  const metadata: Record<string, unknown> = {
+    name: options.name,
+    mimeType: options.mimeType,
+  };
+  if (!options.existingId && options.parentId) {
+    metadata.parents = [options.parentId];
   }
 
-  const boundary = 'agronote_drive_boundary_771';
-  const metadata = JSON.stringify({
-    name: DRIVE_BACKUP_FILENAME,
-    mimeType: 'application/json',
-  });
+  const form = new FormData();
+  form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
+  form.append('file', options.bodyBlob);
 
-  const body =
-    `--${boundary}\r\n` +
-    `Content-Type: application/json; charset=UTF-8\r\n\r\n` +
-    `${metadata}\r\n` +
-    `--${boundary}\r\n` +
-    `Content-Type: application/json\r\n\r\n` +
-    `${content}\r\n` +
-    `--${boundary}--`;
-
-  const uploadUrl = existingId
-    ? `https://www.googleapis.com/upload/drive/v3/files/${existingId}?uploadType=multipart`
+  const uploadUrl = options.existingId
+    ? `https://www.googleapis.com/upload/drive/v3/files/${options.existingId}?uploadType=multipart`
     : `https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart`;
 
   const res = await fetch(uploadUrl, {
-    method: existingId ? 'PATCH' : 'POST',
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      'Content-Type': `multipart/related; boundary=${boundary}`,
-    },
-    body,
+    method: options.existingId ? 'PATCH' : 'POST',
+    headers: { Authorization: `Bearer ${accessToken}` },
+    body: form,
   });
 
   if (!res.ok) {
@@ -421,7 +592,124 @@ export async function uploadBackupToGoogleDrive(
     throw new Error(`Upload Google Drive gagal: ${errText}`);
   }
   const saved = (await res.json()) as { id: string };
-  return { fileId: saved.id, timestamp: bundle.exportedAt };
+  return saved.id;
+}
+
+async function findExistingDriveBackupFile(accessToken: string): Promise<string | null> {
+  try {
+    const rootFolderId = await ensureDriveFolder(accessToken, DRIVE_ROOT_FOLDER);
+    const systemFolderId = await ensureDriveFolder(accessToken, DRIVE_SYSTEM_FOLDER, rootFolderId);
+    const inSystem = await findFileInFolder(accessToken, DRIVE_BACKUP_FILENAME, systemFolderId);
+    if (inSystem) return inSystem;
+  } catch {
+    // fallback to global search
+  }
+  // Backward compatibility: check root / anywhere in Drive for older backups
+  return findFileInFolder(accessToken, DRIVE_BACKUP_FILENAME);
+}
+
+export const EMPTY_BACKUP_PROTECTED_ERROR =
+  'Data lokal masih kosong (0 proyek & 0 entri). Backup dibatalkan otomatis agar file backup Anda di Google Drive tidak tertimpa data kosong.';
+
+export async function uploadBackupToGoogleDrive(
+  accessToken: string,
+  options?: { allowEmptyOverwrite?: boolean; includeExcel?: boolean }
+): Promise<{ fileId: string; timestamp: string }> {
+  const bundle = await buildBackupBundle();
+  const content = JSON.stringify(bundle);
+
+  const rootFolderId = await ensureDriveFolder(accessToken, DRIVE_ROOT_FOLDER);
+  const systemFolderId = await ensureDriveFolder(accessToken, DRIVE_SYSTEM_FOLDER, rootFolderId);
+  const existingInSystemId = await findFileInFolder(accessToken, DRIVE_BACKUP_FILENAME, systemFolderId);
+  const anyExistingId = existingInSystemId || (await findFileInFolder(accessToken, DRIVE_BACKUP_FILENAME));
+
+  const isLocalEmpty =
+    bundle.projects.length === 0 &&
+    bundle.parameters.length === 0 &&
+    bundle.entries.length === 0 &&
+    bundle.plantStatuses.length === 0;
+
+  if (anyExistingId && isLocalEmpty && !options?.allowEmptyOverwrite) {
+    throw new Error(EMPTY_BACKUP_PROTECTED_ERROR);
+  }
+
+  const fileId = await uploadMultipartToDrive(accessToken, {
+    name: DRIVE_BACKUP_FILENAME,
+    mimeType: 'application/json',
+    parentId: systemFolderId,
+    existingId: existingInSystemId,
+    bodyBlob: new Blob([content], { type: 'application/json' }),
+  });
+
+  // Upload human-readable Excel per project into My Drive/AgroNote/[Nama Penelitian]/
+  if (options?.includeExcel !== false && !isLocalEmpty) {
+    for (const project of bundle.projects) {
+      try {
+        const projParams = bundle.parameters.filter((p) => p.projectId === project.id);
+        const projEntries = bundle.entries.filter((e) => e.projectId === project.id);
+        const { bytes, filename } = await buildProjectExcelBytes(
+          project,
+          projParams,
+          projEntries,
+          'skripsi'
+        );
+        const projFolderId = await ensureDriveFolder(accessToken, project.name, rootFolderId);
+        const existingExcelId = await findFileInFolder(accessToken, filename, projFolderId);
+        const arrayBuf = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+        await uploadMultipartToDrive(accessToken, {
+          name: filename,
+          mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          parentId: projFolderId,
+          existingId: existingExcelId,
+          bodyBlob: new Blob([arrayBuf], {
+            type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          }),
+        });
+      } catch {
+        // Non-blocking: JSON backup already succeeded
+      }
+    }
+  }
+
+  return { fileId, timestamp: bundle.exportedAt };
+}
+
+export async function uploadEntryPhotoToDrive(
+  accessToken: string,
+  params: {
+    projectTitle: string;
+    parameterName: string;
+    fileName: string;
+    photoDataUrl: string;
+  }
+): Promise<{ fileId: string; fileName: string }> {
+  const rootFolderId = await ensureDriveFolder(accessToken, DRIVE_ROOT_FOLDER);
+  const projFolderId = await ensureDriveFolder(accessToken, params.projectTitle, rootFolderId);
+  const docsFolderId = await ensureDriveFolder(accessToken, DRIVE_DOCS_FOLDER, projFolderId);
+  const paramFolderId = await ensureDriveFolder(accessToken, params.parameterName, docsFolderId);
+
+  const safeFileName = sanitizeDriveName(params.fileName, `Foto_${Date.now()}.jpg`);
+  const existingId = await findFileInFolder(accessToken, safeFileName, paramFolderId);
+  const blob = dataUrlToBlob(params.photoDataUrl);
+  const fileId = await uploadMultipartToDrive(accessToken, {
+    name: safeFileName,
+    mimeType: blob.type || 'image/jpeg',
+    parentId: paramFolderId,
+    existingId,
+    bodyBlob: blob,
+  });
+  return { fileId, fileName: safeFileName };
+}
+
+export async function downloadDriveFileBlobUrl(accessToken: string, fileId: string): Promise<string> {
+  const res = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  if (!res.ok) {
+    throw new Error('Gagal mengunduh foto resolusi penuh dari Google Drive.');
+  }
+  const blob = await res.blob();
+  return URL.createObjectURL(blob);
 }
 
 export async function downloadBackupFromGoogleDrive(accessToken: string): Promise<AgroNoteBackupBundle> {

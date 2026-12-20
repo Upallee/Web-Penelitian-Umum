@@ -537,7 +537,7 @@ export function OpeningScreen({
                     <strong>Identitas akun terdaftar aman:</strong> Akun Anda (username, email, password) terdaftar di server untuk verifikasi kepemilikan profil, sehingga tidak tertukar dengan peneliti lain.
                   </li>
                   <li>
-                    <strong>Data penelitian tersimpan di perangkat Anda:</strong> Proyek, denah petak, dan data pengamatan tetap disimpan secara lokal di HP/browser agar dapat dipakai offline di lahan.
+                    <strong>Sinkronisasi antar perangkat:</strong> Data teks, angka pengamatan, dan denah petak disinkronkan sementara melalui jembatan server (maksimal 90 hari tidak aktif) agar Anda dapat melanjutkan pencatatan dari HP maupun laptop dengan akun yang sama. Foto resolusi penuh tidak disimpan permanen di server.
                   </li>
                   <li>
                     <strong>Bisa aktifkan Auto Backup Google Drive:</strong> Setelah masuk, Anda dapat menghubungkan Google Drive di menu <strong>Akun</strong> atau rutin mengekspor cadangan <code>.json</code> / <code>.xlsx</code>.
@@ -551,13 +551,13 @@ export function OpeningScreen({
                 </div>
                 <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, lineHeight: 1.6, color: 'var(--ink)' }}>
                   <li>
-                    <strong>Offline di lahan + Auto Backup ke Google Drive Anda:</strong> Data tetap tersimpan di perangkat agar bisa dipakai tanpa sinyal di lapangan, lalu otomatis dicadangkan ke Google Drive pribadi Anda (<code>AgroNote_AutoBackup.json</code>).
+                    <strong>Offline di lahan + Auto Backup ke Google Drive Anda:</strong> Data tetap tersimpan di perangkat agar bisa dipakai tanpa sinyal di lapangan, lalu otomatis dicadangkan ke folder <code>AgroNote</code> di Google Drive pribadi Anda (file backup JSON, rekap Excel, dan foto dokumentasi per parameter).
                   </li>
                   <li>
-                    <strong>Mudah dipulihkan saat ganti HP:</strong> Cukup masuk kembali dengan akun Google yang sama untuk memulihkan proyek dan catatan pengamatan Anda.
+                    <strong>Sinkronisasi otomatis antar HP &amp; Laptop:</strong> Saat Anda login dengan akun Google yang sama di perangkat lain, data pengamatan disinkronkan via jembatan sinkronisasi sementara (tanpa menyimpan foto resolusi penuh di server) dan foto asli tersimpan aman di Google Drive Anda.
                   </li>
                   <li>
-                    <strong>Privasi terjaga:</strong> AgroNote hanya mengakses file backup AgroNote sendiri (tidak melihat file lain di Google Drive Anda) dan tidak menyimpan data hasil ukur Anda di server developer.
+                    <strong>Privasi terjaga:</strong> AgroNote hanya mengakses folder &amp; file yang dibuat oleh AgroNote di Google Drive Anda, tidak melihat file pribadi lainnya.
                   </li>
                 </ul>
               </div>
@@ -570,7 +570,7 @@ export function OpeningScreen({
               </div>
               <ul style={{ margin: 0, paddingLeft: 18, fontSize: 12.5, lineHeight: 1.55 }}>
                 <li>
-                  Karena seluruh data penelitian disimpan di perangkat Anda atau di akun Google Drive pribadi Anda sendiri, <strong>kehilangan data akibat penghapusan cache/aplikasi, kerusakan perangkat, lupa melakukan backup, atau kendala akun Google pengguna berada di luar tanggung jawab developer</strong>.
+                  Karena penyimpanan utama berada di perangkat Anda, Google Drive pribadi Anda, dan jembatan sinkronisasi sementara (retensi 90 hari tidak aktif), <strong>kehilangan data akibat penghapusan cache/aplikasi sebelum sinkronisasi, kerusakan perangkat, lupa melakukan backup, atau kendala akun Google pengguna berada di luar tanggung jawab developer</strong>.
                 </li>
                 <li>
                   Pengguna tetap disarankan melakukan ekspor cadangan berkala (<strong>Ekspor Backup .json</strong> atau <strong>Export to Excel .xlsx</strong>) untuk keamanan ganda data penelitian penting.

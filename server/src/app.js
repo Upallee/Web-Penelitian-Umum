@@ -4,11 +4,14 @@ import cors from 'cors';
 import { createDatabase } from './db.js';
 import { seedOfficialTemplates } from './seed.js';
 import {
+  decryptSecret,
+  encryptSecret,
   extractBearerUser,
   hashPassword,
   requireAuth,
   signToken,
   verifyPassword,
+  verifyToken,
 } from './auth.js';
 
 function normalizeUnitText(unit) {
@@ -97,7 +100,8 @@ export async function createApp({ dbUrl, authToken } = {}) {
   <div><h2>Mengalihkan ke AgroNote...</h2><a id="l" href="id.agronote.app://oauth">Buka AgroNote</a></div>
   <script>
     var h = window.location.hash || '';
-    var target = 'id.agronote.app://oauth' + h;
+    var s = window.location.search || '';
+    var target = 'id.agronote.app://oauth' + s + h;
     document.getElementById('l').href = target;
     window.location.replace(target);
   </script>
@@ -624,6 +628,237 @@ export async function createApp({ dbUrl, authToken } = {}) {
       members,
       updatedAt: now,
     });
+  });
+
+  // ──────────────────────────────────────────────────
+  // Google OAuth Authorization Code Exchange & Refresh
+  // ──────────────────────────────────────────────────
+  app.post('/api/google/exchange', authLimiter, async (req, res) => {
+    const { code, redirectUri } = req.body || {};
+    const clientId = (process.env.GOOGLE_CLIENT_ID || '').trim();
+    const clientSecret = (process.env.GOOGLE_CLIENT_SECRET || '').trim();
+    if (!clientId || !clientSecret) {
+      return res.status(503).json({
+        error: 'GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET belum dikonfigurasi di server.',
+      });
+    }
+    if (!code || !redirectUri) {
+      return res.status(400).json({ error: 'Authorization code dan redirectUri wajib diisi.' });
+    }
+
+    const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        code: String(code),
+        client_id: clientId,
+        client_secret: clientSecret,
+        redirect_uri: String(redirectUri),
+        grant_type: 'authorization_code',
+      }),
+    });
+    const tokenData = await tokenRes.json().catch(() => ({}));
+    if (!tokenRes.ok || !tokenData.access_token) {
+      return res.status(400).json({
+        error: tokenData.error_description || tokenData.error || 'Gagal menukar kode OAuth Google.',
+      });
+    }
+
+    const userRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+      headers: { Authorization: `Bearer ${tokenData.access_token}` },
+    });
+    const profile = userRes.ok ? await userRes.json().catch(() => ({})) : {};
+    const cleanEmail = String(profile.email || '').trim().toLowerCase();
+    const now = new Date().toISOString();
+
+    let refreshSessionToken = null;
+    if (cleanEmail && tokenData.refresh_token) {
+      await db.run(
+        `INSERT INTO google_refresh_tokens (email, refresh_token_enc, updated_at)
+         VALUES (?, ?, ?)
+         ON CONFLICT(email) DO UPDATE SET refresh_token_enc = excluded.refresh_token_enc, updated_at = excluded.updated_at`,
+        [cleanEmail, encryptSecret(tokenData.refresh_token), now]
+      );
+      refreshSessionToken = signToken({ email: cleanEmail, kind: 'google_refresh' }, 60 * 60 * 24 * 180);
+    } else if (cleanEmail) {
+      const existing = await db.get('SELECT email FROM google_refresh_tokens WHERE email = ?', [cleanEmail]);
+      if (existing) {
+        refreshSessionToken = signToken({ email: cleanEmail, kind: 'google_refresh' }, 60 * 60 * 24 * 180);
+      }
+    }
+
+    return res.json({
+      accessToken: tokenData.access_token,
+      expiresIn: Number(tokenData.expires_in || 3500),
+      refreshSessionToken,
+      profile: {
+        name: profile.name || cleanEmail || 'Pengguna Google',
+        email: cleanEmail,
+      },
+    });
+  });
+
+  app.post('/api/google/refresh', authLimiter, async (req, res) => {
+    const { refreshSessionToken } = req.body || {};
+    const clientId = (process.env.GOOGLE_CLIENT_ID || '').trim();
+    const clientSecret = (process.env.GOOGLE_CLIENT_SECRET || '').trim();
+    if (!clientId || !clientSecret) {
+      return res.status(503).json({ error: 'Konfigurasi Google server belum lengkap.' });
+    }
+    const decoded = verifyToken(refreshSessionToken);
+    if (!decoded || decoded.kind !== 'google_refresh' || !decoded.email) {
+      return res.status(401).json({ error: 'Sesi refresh Google tidak valid. Silakan masuk ulang.' });
+    }
+
+    const row = await db.get('SELECT refresh_token_enc FROM google_refresh_tokens WHERE email = ?', [
+      String(decoded.email).toLowerCase(),
+    ]);
+    const refreshToken = row ? decryptSecret(row.refresh_token_enc) : null;
+    if (!refreshToken) {
+      return res.status(401).json({ error: 'Refresh token tidak ditemukan. Silakan masuk ulang.' });
+    }
+
+    const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        client_id: clientId,
+        client_secret: clientSecret,
+        refresh_token: refreshToken,
+        grant_type: 'refresh_token',
+      }),
+    });
+    const tokenData = await tokenRes.json().catch(() => ({}));
+    if (!tokenRes.ok || !tokenData.access_token) {
+      return res.status(401).json({ error: 'Izin Google perlu diperbarui. Ketuk Backup ke Drive.' });
+    }
+
+    return res.json({
+      accessToken: tokenData.access_token,
+      expiresIn: Number(tokenData.expires_in || 3500),
+    });
+  });
+
+  // ──────────────────────────────────────────────────
+  // Lightweight Per-Account Sync Bridge (90-day TTL, no full-size photos)
+  // ──────────────────────────────────────────────────
+  async function resolveSyncUserKey(req) {
+    const bearerUser = extractBearerUser(req);
+    if (bearerUser?.email) return String(bearerUser.email).trim().toLowerCase();
+    const googleToken = req.body?.googleAccessToken;
+    if (googleToken) {
+      const infoRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+        headers: { Authorization: `Bearer ${googleToken}` },
+      }).catch(() => null);
+      if (infoRes?.ok) {
+        const info = await infoRes.json().catch(() => ({}));
+        if (info.email) return String(info.email).trim().toLowerCase();
+      }
+    }
+    const refreshTok = req.body?.refreshSessionToken;
+    if (refreshTok) {
+      const decoded = verifyToken(refreshTok);
+      if (decoded?.kind === 'google_refresh' && decoded.email) {
+        return String(decoded.email).trim().toLowerCase();
+      }
+    }
+    return null;
+  }
+
+  function sanitizeEntriesForBridge(entries = []) {
+    return entries.map((e) => {
+      if (!e || typeof e !== 'object') return e;
+      if (e.driveFileId && e.photoDataUrl) {
+        const { photoDataUrl: _omit, ...rest } = e;
+        return rest;
+      }
+      return e;
+    });
+  }
+
+  app.post('/api/sync/user', collabLimiter, async (req, res) => {
+    const userKey = await resolveSyncUserKey(req);
+    if (!userKey) {
+      return res.status(401).json({ error: 'Sesi sinkronisasi akun tidak valid.' });
+    }
+
+    const now = new Date().toISOString();
+    const cutoff = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString();
+    await db.run('DELETE FROM user_sync_projects WHERE last_synced_at < ?', [cutoff]);
+
+    const incomingBundles = Array.isArray(req.body?.projects) ? req.body.projects : [];
+    for (const bundle of incomingBundles) {
+      const proj = bundle?.project;
+      if (!proj?.id) continue;
+
+      const existingRow = await db.get(
+        'SELECT * FROM user_sync_projects WHERE user_key = ? AND project_id = ?',
+        [userKey, proj.id]
+      );
+      const cleanIncomingEntries = sanitizeEntriesForBridge(bundle.entries || []);
+
+      if (existingRow) {
+        const storedProj = JSON.parse(String(existingRow.project_json));
+        const nextProj =
+          String(proj.updatedAt || '') >= String(storedProj.updatedAt || '') ? proj : storedProj;
+        const mergedParams = mergeByIdAndUpdatedAt(
+          JSON.parse(String(existingRow.parameters_json)),
+          bundle.parameters || []
+        );
+        const mergedEntries = sanitizeEntriesForBridge(
+          mergeByIdAndUpdatedAt(JSON.parse(String(existingRow.entries_json)), cleanIncomingEntries)
+        );
+        const mergedStatuses = mergeByIdAndUpdatedAt(
+          JSON.parse(String(existingRow.plant_statuses_json)),
+          bundle.plantStatuses || []
+        );
+
+        await db.run(
+          `UPDATE user_sync_projects
+           SET project_json = ?, parameters_json = ?, entries_json = ?, plant_statuses_json = ?, updated_at = ?, last_synced_at = ?
+           WHERE user_key = ? AND project_id = ?`,
+          [
+            JSON.stringify(nextProj),
+            JSON.stringify(mergedParams),
+            JSON.stringify(mergedEntries),
+            JSON.stringify(mergedStatuses),
+            nextProj.updatedAt || now,
+            now,
+            userKey,
+            proj.id,
+          ]
+        );
+      } else {
+        await db.run(
+          `INSERT INTO user_sync_projects
+            (user_key, project_id, project_json, parameters_json, entries_json, plant_statuses_json, updated_at, last_synced_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            userKey,
+            proj.id,
+            JSON.stringify(proj),
+            JSON.stringify(bundle.parameters || []),
+            JSON.stringify(cleanIncomingEntries),
+            JSON.stringify(bundle.plantStatuses || []),
+            proj.updatedAt || now,
+            now,
+          ]
+        );
+      }
+    }
+
+    const allRows = await db.all(
+      'SELECT * FROM user_sync_projects WHERE user_key = ? ORDER BY updated_at DESC',
+      [userKey]
+    );
+    const projects = allRows.map((r) => ({
+      project: JSON.parse(String(r.project_json)),
+      parameters: JSON.parse(String(r.parameters_json)),
+      entries: JSON.parse(String(r.entries_json)),
+      plantStatuses: JSON.parse(String(r.plant_statuses_json)),
+    }));
+
+    return res.json({ ok: true, syncedAt: now, projects });
   });
 
   // ──────────────────────────────────────────────────

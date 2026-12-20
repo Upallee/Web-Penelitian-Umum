@@ -168,10 +168,12 @@
         </li>
         <li>
           <code>https://www.googleapis.com/auth/drive.file</code><br />
-          <strong>Tujuan:</strong> Mengakses <em>hanya</em> file yang dibuat atau dibuka secara khusus oleh AgroNote di
-          Google Drive pribadi Anda, yaitu file cadangan bernama <code>AgroNote_AutoBackup.json</code> (untuk mengunggah
-          backup otomatis/manual dan memulihkan data penelitian Anda). AgroNote <strong>tidak</strong> dapat melihat,
-          membaca, mengubah, atau menghapus file maupun folder lain di Google Drive Anda.
+          <strong>Tujuan:</strong> Mengakses <em>hanya</em> folder dan file yang dibuat atau dibuka secara khusus oleh
+          AgroNote di Google Drive pribadi Anda, yaitu folder <code>AgroNote/</code> berisi cadangan sistem
+          (<code>_Backup_Sistem/AgroNote_AutoBackup.json</code>), rekap Excel (<code>Rekap_[Nama Penelitian].xlsx</code>),
+          serta foto dokumentasi resolusi penuh di subfolder <code>Dokumentasi/[Nama Parameter]/</code>. AgroNote
+          <strong>tidak</strong> dapat melihat, membaca, mengubah, atau menghapus file maupun folder lain di Google
+          Drive Anda.
         </li>
       </ul>
     </div>
@@ -190,8 +192,8 @@
         Anda kepada pengiklan, pialang data, atau pihak ketiga mana pun.</li>
       <li>Kami <strong>tidak</strong> menggunakan data Google Anda untuk tujuan periklanan, penargetan iklan, atau
         pelatihan model AI eksternal.</li>
-      <li>File backup <code>AgroNote_AutoBackup.json</code> disimpan langsung di Google Drive pribadi Anda sendiri dan
-        tidak disalin ke server pengembang.</li>
+      <li>File backup <code>AgroNote_AutoBackup.json</code>, rekap Excel, dan foto dokumentasi resolusi penuh
+        disimpan langsung di folder <code>AgroNote</code> pada Google Drive pribadi Anda sendiri.</li>
     </ul>
 
     <h2>4. Data yang Diproses oleh Server AgroNote (Fitur Daring Opsional)</h2>
@@ -207,6 +209,14 @@
       <li><strong>Bank Template Komunitas:</strong> definisi struktur parameter atau kerangka penelitian (nama
         parameter, satuan, tipe input, metrik, dan jumlah penggunaan) <strong>tanpa</strong> menyertakan angka hasil
         pengukuran atau data pengamatan penelitian Anda.</li>
+      <li><strong>Jembatan Sinkronisasi Lintas Perangkat (Retensi 90 Hari):</strong> apabila Anda masuk menggunakan akun
+        terdaftar atau akun Google, data proyek, parameter, catatan angka pengamatan, dan status tanaman disinkronkan
+        sementara melalui server agar dapat diakses dari perangkat lain (misalnya HP dan laptop) dengan akun yang sama.
+        Data sinkronisasi yang tidak aktif lebih dari 90 hari dapat dibersihkan otomatis dari server, sedangkan foto
+        resolusi penuh tidak disimpan permanen di server (disimpan lokal atau di Google Drive pribadi Anda).</li>
+      <li><strong>Token Pembaruan Google OAuth (Terjadwal &amp; Terenkripsi):</strong> jika Anda masuk dengan Google,
+        <em>refresh token</em> Google disimpan dalam bentuk terenkripsi (AES-256-GCM) di server semata-mata agar sesi
+        sinkronisasi dan auto-backup Google Drive tidak cepat kedaluwarsa.</li>
       <li><strong>Kolaborasi Tim Peneliti (Kode Tim <code>AGRO-XXXX</code>):</strong> apabila Anda secara sadar membuat
         atau bergabung ke ruang kolaborasi tim menggunakan kode tim, data proyek yang disinkronkan di ruang tersebut
         akan disimpan sementara di server agar dapat diakses dan digabungkan oleh rekan satu tim yang memiliki kode

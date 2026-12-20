@@ -258,14 +258,12 @@ function sanitizeSheetName(raw: string, used: Set<string>): string {
   return candidate;
 }
 
-export async function exportProjectToExcel(
+export async function buildProjectWorkbook(
   project: ResearchProject,
   parameters: ParameterDefinition[],
   entries: ObservationEntry[],
-  _selectedParam: ParameterDefinition | null,
-  _selectedSlot: string,
   labelMode: 'lahan' | 'skripsi'
-): Promise<void> {
+): Promise<{ wb: WorkBook; filename: string }> {
   const XLSX = await import('xlsx');
   const wb: WorkBook = XLSX.utils.book_new();
   const reps = getReplicationLabels(project.replications);
@@ -397,6 +395,31 @@ export async function exportProjectToExcel(
 
   const safeTitle = (project.name || 'AgroNote').replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 32);
   const filename = `${safeTitle}_Rekap_${new Date().toISOString().slice(0, 10)}.xlsx`;
+  return { wb, filename };
+}
+
+export async function buildProjectExcelBytes(
+  project: ResearchProject,
+  parameters: ParameterDefinition[],
+  entries: ObservationEntry[],
+  labelMode: 'lahan' | 'skripsi'
+): Promise<{ bytes: Uint8Array; filename: string }> {
+  const XLSX = await import('xlsx');
+  const { wb, filename } = await buildProjectWorkbook(project, parameters, entries, labelMode);
+  const raw = XLSX.write(wb, { bookType: 'xlsx', type: 'array' }) as ArrayBuffer;
+  return { bytes: new Uint8Array(raw), filename };
+}
+
+export async function exportProjectToExcel(
+  project: ResearchProject,
+  parameters: ParameterDefinition[],
+  entries: ObservationEntry[],
+  _selectedParam: ParameterDefinition | null,
+  _selectedSlot: string,
+  labelMode: 'lahan' | 'skripsi'
+): Promise<void> {
+  const XLSX = await import('xlsx');
+  const { wb, filename } = await buildProjectWorkbook(project, parameters, entries, labelMode);
 
   if (Capacitor.isNativePlatform()) {
     const base64 = XLSX.write(wb, { bookType: 'xlsx', type: 'base64' });

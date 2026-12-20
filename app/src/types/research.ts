@@ -91,6 +91,7 @@ export interface ParameterDefinition extends ParameterSchema {
   templateId?: string;
   order: number;
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface ParameterTemplateItem {
@@ -157,6 +158,8 @@ export interface ObservationEntry {
   primaryValue: number | null;
   note: string;
   photoDataUrl?: string;
+  driveFileId?: string;
+  driveFileName?: string;
   surveyor: string;
   createdAt: string;
   updatedAt: string;

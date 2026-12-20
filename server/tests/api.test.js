@@ -190,4 +190,41 @@ describe('AgroNote Server API', () => {
     const data = await idRes.json();
     assert.equal(data.ok, true);
   });
+
+  it('syncs per-user projects and strips photoDataUrl when driveFileId is present', async () => {
+    const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identifier: 'hafiz_p', password: 'password123' }),
+    });
+    const { token } = await loginRes.json();
+
+    const syncRes = await fetch(`${baseUrl}/api/sync/user`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        projects: [
+          {
+            project: { id: 'p-sync-1', name: 'Sync Cabai', updatedAt: '2026-12-18T10:00:00Z' },
+            parameters: [{ id: 'prm-1', name: 'Tinggi', updatedAt: '2026-12-18T10:00:00Z' }],
+            entries: [
+              {
+                id: 'e-drive',
+                driveFileId: 'drive_abc123',
+                photoDataUrl: 'data:image/jpeg;base64,HUGE_BASE64',
+                primaryValue: 25,
+                updatedAt: '2026-12-18T10:00:00Z',
+              },
+            ],
+            plantStatuses: [],
+          },
+        ],
+      }),
+    });
+    assert.equal(syncRes.status, 200);
+    const synced = await syncRes.json();
+    assert.equal(synced.projects.length, 1);
+    assert.equal(synced.projects[0].entries[0].driveFileId, 'drive_abc123');
+    assert.equal(synced.projects[0].entries[0].photoDataUrl, undefined);
+  });
 });

@@ -43,6 +43,7 @@ import {
   completeGoogleLoginWithToken,
   consumeGoogleOAuthRedirectFromUrl,
   downloadBackupFromGoogleDrive,
+  exchangeGoogleAuthCode,
   restoreBackupBundle,
   signInWithGoogleAndCollectSave,
   uploadBackupToGoogleDrive,
@@ -180,35 +181,54 @@ function AppContent() {
     const redirectResult = consumeGoogleOAuthRedirectFromUrl();
 
     void loadAll().then(async (cfg) => {
+      const serverBase = cfg.serverUrl || SYSTEM_CONFIG.serverUrl;
       if (redirectResult.error) {
         showToast(`Login Google gagal: ${redirectResult.error}`, 'error');
-      } else if (redirectResult.accessToken) {
+      } else if (redirectResult.code || redirectResult.accessToken) {
         try {
-          if (redirectResult.pendingAction === 'backup') {
-            const up = await uploadBackupToGoogleDrive(redirectResult.accessToken);
-            autoSyncService.clearDriveReauth();
-            await updateAppSettings({ lastDriveBackupAt: up.timestamp });
-            await loadAll();
-            showToast('Backup berhasil diunggah ke Google Drive Anda!', 'success');
-          } else if (redirectResult.pendingAction === 'restore') {
-            const bundle = await downloadBackupFromGoogleDrive(redirectResult.accessToken);
-            const stats = await restoreBackupBundle(bundle, 'merge');
-            autoSyncService.clearDriveReauth();
-            await loadAll();
-            showToast(`Dipulihkan: ${stats.projects} proyek, ${stats.entries} entri.`, 'success');
-          } else {
-            const res = await completeGoogleLoginWithToken(redirectResult.accessToken);
-            await persistGoogleSessionAndTelemetry(cfg.serverUrl || SYSTEM_CONFIG.serverUrl, res.profile, true);
-            await loadAll();
-            if (res.restored.found) {
-              showToast(`Login Google berhasil! ${res.restored.projects} proyek & ${res.restored.entries} entri dipulihkan.`, 'success');
+          let token = redirectResult.accessToken;
+          if (!token && redirectResult.code) {
+            const exchanged = await exchangeGoogleAuthCode(redirectResult.code, serverBase);
+            token = exchanged.accessToken;
+          }
+          if (token) {
+            if (redirectResult.pendingAction === 'backup') {
+              const up = await uploadBackupToGoogleDrive(token);
+              autoSyncService.clearDriveReauth();
+              await updateAppSettings({ lastDriveBackupAt: up.timestamp });
+              await loadAll();
+              showToast('Backup berhasil diunggah ke Google Drive Anda!', 'success');
+            } else if (redirectResult.pendingAction === 'restore') {
+              const bundle = await downloadBackupFromGoogleDrive(token);
+              const stats = await restoreBackupBundle(bundle, 'merge');
+              autoSyncService.clearDriveReauth();
+              await loadAll();
+              showToast(`Dipulihkan: ${stats.projects} proyek, ${stats.entries} entri.`, 'success');
             } else {
-              showToast(`Masuk sebagai ${res.profile.name} berhasil!`, 'success');
+              const res = await completeGoogleLoginWithToken(token);
+              await persistGoogleSessionAndTelemetry(serverBase, res.profile, true);
+              await autoSyncService.syncAllUserProjects(serverBase, { googleAccessToken: token }).catch(() => undefined);
+              await loadAll();
+              if (res.restored.found) {
+                showToast(`Login Google berhasil! ${res.restored.projects} proyek & ${res.restored.entries} entri dipulihkan.`, 'success');
+              } else {
+                showToast(`Masuk sebagai ${res.profile.name} berhasil!`, 'success');
+              }
             }
           }
         } catch (err) {
           showToast(err instanceof Error ? err.message : 'Gagal memproses data Google Drive.', 'error');
         }
+      } else if (cfg.session?.token || cfg.localProfile?.authProvider === 'google') {
+        // Silent cross-device cloud sync on startup
+        void autoSyncService
+          .syncAllUserProjects(serverBase)
+          .then(async (syncRes) => {
+            if (syncRes && syncRes.mergedProjects > 0) {
+              await loadAll();
+            }
+          })
+          .catch(() => undefined);
       }
 
       void checkForRemoteUpdate(cfg.githubRepo).then((found) => {
@@ -590,6 +610,12 @@ function AppContent() {
               activeSurveyor: session.user.name,
               hasSeenOpening: true,
             });
+            await autoSyncService
+              .syncAllUserProjects(settings.serverUrl || SYSTEM_CONFIG.serverUrl, {
+                bearerToken: session.token,
+              })
+              .catch(() => undefined);
+            await loadAll();
             showToast(`Selamat datang kembali, ${session.user.name}!`, 'success');
           }}
           onRegisterAccount={async (payload) => {
@@ -607,11 +633,21 @@ function AppContent() {
               activeSurveyor: session.user.name,
               hasSeenOpening: true,
             });
+            await autoSyncService
+              .syncAllUserProjects(settings.serverUrl || SYSTEM_CONFIG.serverUrl, {
+                bearerToken: session.token,
+              })
+              .catch(() => undefined);
+            await loadAll();
             showToast(`Akun terdaftar! Selamat datang, ${session.user.name}!`, 'success');
           }}
           onGoogleLogin={async (clientId) => {
-            const res = await signInWithGoogleAndCollectSave(clientId, settings.serverUrl || SYSTEM_CONFIG.serverUrl);
-            await persistGoogleSessionAndTelemetry(settings.serverUrl || SYSTEM_CONFIG.serverUrl, res.profile, true);
+            const serverBase = settings.serverUrl || SYSTEM_CONFIG.serverUrl;
+            const res = await signInWithGoogleAndCollectSave(clientId, serverBase);
+            await persistGoogleSessionAndTelemetry(serverBase, res.profile, true);
+            await autoSyncService
+              .syncAllUserProjects(serverBase, { googleAccessToken: res.accessToken })
+              .catch(() => undefined);
             await loadAll();
             if (res.restored.found) {
               showToast(`Login Google berhasil! ${res.restored.projects} proyek & ${res.restored.entries} entri dipulihkan.`, 'success');

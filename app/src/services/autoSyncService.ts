@@ -1,11 +1,19 @@
 import { db, getAppSettings, updateAppSettings } from '../db/dexieDb';
+import { createThumbnailDataUrl } from '../utils/photoUtils';
 import { SYSTEM_CONFIG } from './appConfig';
 import {
   EMPTY_BACKUP_PROTECTED_ERROR,
-  getCachedGoogleToken,
+  getRefreshSessionToken,
+  getValidGoogleAccessToken,
   uploadBackupToGoogleDrive,
+  uploadEntryPhotoToDrive,
 } from './googleDriveBackup';
-import { syncCollabRoom } from './serverApi';
+import {
+  syncCollabRoom,
+  syncUserProjects,
+  type UserSyncAuth,
+  type UserSyncProjectPayload,
+} from './serverApi';
 
 const QUEUE_KEY = 'agronote_auto_sync_queue_v1';
 
@@ -15,6 +23,7 @@ export interface AutoSyncSnapshot {
   status: AutoSyncStatus;
   pendingCollabCount: number;
   pendingDrive: boolean;
+  pendingUserSync?: boolean;
   needsDriveReauth: boolean;
   lastSyncedAt: string | null;
 }
@@ -22,6 +31,7 @@ export interface AutoSyncSnapshot {
 interface PersistedQueue {
   collabProjectIds: string[];
   driveBackupPending: boolean;
+  userSyncPending?: boolean;
   lastSyncedAt: string | null;
 }
 
@@ -33,13 +43,14 @@ function readQueue(): PersistedQueue {
       return {
         collabProjectIds: Array.isArray(parsed.collabProjectIds) ? parsed.collabProjectIds : [],
         driveBackupPending: Boolean(parsed.driveBackupPending),
+        userSyncPending: Boolean(parsed.userSyncPending),
         lastSyncedAt: parsed.lastSyncedAt || null,
       };
     }
   } catch {
     // ignore storage errors
   }
-  return { collabProjectIds: [], driveBackupPending: false, lastSyncedAt: null };
+  return { collabProjectIds: [], driveBackupPending: false, userSyncPending: false, lastSyncedAt: null };
 }
 
 function writeQueue(q: PersistedQueue): void {
@@ -61,7 +72,7 @@ class AutoSyncManager {
 
   getSnapshot(): AutoSyncSnapshot {
     const q = readQueue();
-    const hasPending = q.collabProjectIds.length > 0 || q.driveBackupPending;
+    const hasPending = q.collabProjectIds.length > 0 || q.driveBackupPending || Boolean(q.userSyncPending);
     let status: AutoSyncStatus = 'idle';
     if (this.isFlushing) status = 'syncing';
     else if (hasPending) status = 'queued';
@@ -71,6 +82,7 @@ class AutoSyncManager {
       status,
       pendingCollabCount: q.collabProjectIds.length,
       pendingDrive: q.driveBackupPending,
+      pendingUserSync: Boolean(q.userSyncPending),
       needsDriveReauth: this.needsDriveReauth,
       lastSyncedAt: q.lastSyncedAt,
     };
@@ -116,7 +128,7 @@ class AutoSyncManager {
     document.addEventListener('visibilitychange', handleVisibility);
     this.intervalTimer = setInterval(() => {
       const q = readQueue();
-      if (q.collabProjectIds.length > 0 || q.driveBackupPending) {
+      if (q.collabProjectIds.length > 0 || q.driveBackupPending || q.userSyncPending) {
         void this.flushNow();
       }
     }, 30_000);
@@ -135,7 +147,10 @@ class AutoSyncManager {
     };
   }
 
-  async queueChange(projectId: string, options?: { syncCollab?: boolean; syncDrive?: boolean }): Promise<void> {
+  async queueChange(
+    projectId: string,
+    options?: { syncCollab?: boolean; syncDrive?: boolean; syncUser?: boolean }
+  ): Promise<void> {
     const q = readQueue();
     if (options?.syncCollab !== false && projectId && !q.collabProjectIds.includes(projectId)) {
       const proj = await db.projects.get(projectId);
@@ -144,10 +159,16 @@ class AutoSyncManager {
       }
     }
 
+    const cfg = await getAppSettings();
     if (options?.syncDrive !== false) {
-      const cfg = await getAppSettings();
       if (cfg.driveAutoBackup && cfg.localProfile?.authProvider === 'google') {
         q.driveBackupPending = true;
+      }
+    }
+
+    if (options?.syncUser !== false) {
+      if (cfg.session?.token || cfg.localProfile?.authProvider === 'google') {
+        q.userSyncPending = true;
       }
     }
 
@@ -167,6 +188,91 @@ class AutoSyncManager {
     await this.queueChange(projectId, { syncCollab: true, syncDrive: false });
   }
 
+  async syncAllUserProjects(
+    serverUrlOverride?: string,
+    authOverride?: UserSyncAuth
+  ): Promise<{ syncedAt: string; mergedProjects: number } | null> {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return null;
+    const cfg = await getAppSettings();
+    const serverUrl = (serverUrlOverride || cfg.serverUrl || SYSTEM_CONFIG.serverUrl).trim();
+    if (!serverUrl) return null;
+
+    const bearerToken = authOverride?.bearerToken ?? cfg.session?.token ?? null;
+    const googleAccessToken =
+      authOverride?.googleAccessToken ?? (await getValidGoogleAccessToken(serverUrl));
+    const refreshSessionToken = authOverride?.refreshSessionToken ?? getRefreshSessionToken();
+
+    if (!bearerToken && !googleAccessToken && !refreshSessionToken) {
+      return null;
+    }
+
+    const [projects, parameters, entries, plantStatuses] = await Promise.all([
+      db.projects.toArray(),
+      db.parameters.toArray(),
+      db.entries.toArray(),
+      db.plantStatuses.toArray(),
+    ]);
+
+    const payload: UserSyncProjectPayload[] = await Promise.all(
+      projects.map(async (project) => {
+        const projParams = parameters.filter((p) => p.projectId === project.id);
+        const projEntries = await Promise.all(
+          entries
+            .filter((e) => e.projectId === project.id)
+            .map(async (e) => {
+              if (e.driveFileId) {
+                return { ...e, photoDataUrl: undefined };
+              }
+              if (e.photoDataUrl) {
+                const thumb = await createThumbnailDataUrl(e.photoDataUrl);
+                return { ...e, photoDataUrl: thumb };
+              }
+              return e;
+            })
+        );
+        const projStatuses = plantStatuses.filter((s) => s.projectId === project.id);
+        return {
+          project,
+          parameters: projParams,
+          entries: projEntries,
+          plantStatuses: projStatuses,
+        };
+      })
+    );
+
+    const res = await syncUserProjects(
+      serverUrl,
+      { bearerToken, googleAccessToken, refreshSessionToken },
+      payload
+    );
+
+    if (res.projects?.length) {
+      await db.transaction('rw', db.projects, db.parameters, db.entries, db.plantStatuses, async () => {
+        for (const sp of res.projects) {
+          await db.projects.put(sp.project);
+          if (sp.parameters?.length) await db.parameters.bulkPut(sp.parameters);
+          if (sp.entries?.length) {
+            const entriesToPut = await Promise.all(
+              sp.entries.map(async (remoteEntry) => {
+                if (!remoteEntry.photoDataUrl) {
+                  const localExisting = await db.entries.get(remoteEntry.id);
+                  if (localExisting?.photoDataUrl) {
+                    return { ...remoteEntry, photoDataUrl: localExisting.photoDataUrl };
+                  }
+                }
+                return remoteEntry;
+              })
+            );
+            await db.entries.bulkPut(entriesToPut);
+          }
+          if (sp.plantStatuses?.length) await db.plantStatuses.bulkPut(sp.plantStatuses);
+        }
+      });
+    }
+
+    return { syncedAt: res.syncedAt, mergedProjects: res.projects?.length || 0 };
+  }
+
   async flushNow(): Promise<void> {
     if (this.isFlushing) return;
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
@@ -175,7 +281,7 @@ class AutoSyncManager {
     }
 
     const q = readQueue();
-    if (q.collabProjectIds.length === 0 && !q.driveBackupPending) {
+    if (q.collabProjectIds.length === 0 && !q.driveBackupPending && !q.userSyncPending) {
       return;
     }
 
@@ -220,35 +326,100 @@ class AutoSyncManager {
         }
       }
 
-      // 2. Flush pending Google Drive Auto-Backup
+      // 2. Upload pending full-size entry photos to Drive & Flush Google Drive Auto-Backup
       let remainingDrive = q.driveBackupPending;
-      if (remainingDrive && cfg.driveAutoBackup) {
-        const token = getCachedGoogleToken();
+      const isGoogleUser = cfg.localProfile?.authProvider === 'google';
+      if (isGoogleUser && (remainingDrive || q.userSyncPending)) {
+        const token = await getValidGoogleAccessToken(serverUrl);
         if (token) {
           this.needsDriveReauth = false;
+
+          // 2a. Upload any local entry photos that don't have driveFileId yet
           try {
-            const res = await uploadBackupToGoogleDrive(token);
-            await updateAppSettings({ lastDriveBackupAt: res.timestamp });
-            remainingDrive = false;
-          } catch (err) {
-            if (err instanceof Error && err.message === EMPTY_BACKUP_PROTECTED_ERROR) {
-              remainingDrive = false;
+            const [allProjects, allParams, allEntries] = await Promise.all([
+              db.projects.toArray(),
+              db.parameters.toArray(),
+              db.entries.toArray(),
+            ]);
+            const projectById = new Map(allProjects.map((p) => [p.id, p]));
+            const paramById = new Map(allParams.map((p) => [p.id, p]));
+
+            for (const entry of allEntries) {
+              if (!entry.photoDataUrl || entry.driveFileId) continue;
+              const proj = projectById.get(entry.projectId);
+              const param = paramById.get(entry.parameterId);
+              if (!proj || !param) continue;
+              const plotLabel = `U${entry.replication}-${entry.treatmentCode}`;
+              const slotPart = (entry.scheduleSlot || 'default').replace(/\s+/g, '');
+              const datePart = (entry.dateObserved || new Date().toISOString().slice(0, 10)).slice(0, 10);
+              const samplePart = entry.sampleIndex ? `S${entry.sampleIndex}_` : '';
+              const fileName = `${plotLabel}_${samplePart}${slotPart}_${datePart}.jpg`;
+
+              try {
+                const uploaded = await uploadEntryPhotoToDrive(token, {
+                  projectTitle: proj.name,
+                  parameterName: param.name,
+                  fileName,
+                  photoDataUrl: entry.photoDataUrl,
+                });
+                await db.entries.update(entry.id, {
+                  driveFileId: uploaded.fileId,
+                  driveFileName: uploaded.fileName,
+                });
+                remoteMerged = true;
+              } catch {
+                // Retry on next flush
+              }
             }
-            // Otherwise keep queued to retry automatically
+          } catch {
+            // Non-blocking
           }
-        } else {
-          // Token expired; don't interrupt user with popup, mark soft notice
+
+          // 2b. Upload structured Drive backup (JSON + Excel)
+          if (remainingDrive && cfg.driveAutoBackup) {
+            try {
+              const res = await uploadBackupToGoogleDrive(token);
+              await updateAppSettings({ lastDriveBackupAt: res.timestamp });
+              remainingDrive = false;
+            } catch (err) {
+              if (err instanceof Error && err.message === EMPTY_BACKUP_PROTECTED_ERROR) {
+                remainingDrive = false;
+              }
+            }
+          } else {
+            remainingDrive = false;
+          }
+        } else if (remainingDrive && cfg.driveAutoBackup) {
           this.needsDriveReauth = true;
+        } else {
+          remainingDrive = false;
         }
       } else {
         remainingDrive = false;
       }
 
+      // 3. Flush per-account cloud sync (Turso 90-day bridge)
+      let remainingUserSync = Boolean(q.userSyncPending);
+      if (remainingUserSync && (cfg.session?.token || isGoogleUser)) {
+        try {
+          const syncRes = await this.syncAllUserProjects(serverUrl);
+          if (syncRes) {
+            remainingUserSync = false;
+            remoteMerged = true;
+          }
+        } catch {
+          // Keep queued for retry
+        }
+      } else {
+        remainingUserSync = false;
+      }
+
       const nextQueue: PersistedQueue = {
         collabProjectIds: remainingCollab,
         driveBackupPending: remainingDrive,
+        userSyncPending: remainingUserSync,
         lastSyncedAt:
-          remainingCollab.length === 0 && !remainingDrive
+          remainingCollab.length === 0 && !remainingDrive && !remainingUserSync
             ? new Date().toISOString()
             : q.lastSyncedAt,
       };

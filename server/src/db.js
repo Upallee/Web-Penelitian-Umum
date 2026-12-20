@@ -89,9 +89,28 @@ export async function createDatabase({
       updated_at TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS google_refresh_tokens (
+      email TEXT PRIMARY KEY,
+      refresh_token_enc TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS user_sync_projects (
+      user_key TEXT NOT NULL,
+      project_id TEXT NOT NULL,
+      project_json TEXT NOT NULL,
+      parameters_json TEXT NOT NULL,
+      entries_json TEXT NOT NULL DEFAULT '[]',
+      plant_statuses_json TEXT NOT NULL DEFAULT '[]',
+      updated_at TEXT NOT NULL,
+      last_synced_at TEXT NOT NULL,
+      PRIMARY KEY (user_key, project_id)
+    );
+
     CREATE INDEX IF NOT EXISTS idx_param_cat ON parameter_templates(category);
     CREATE INDEX IF NOT EXISTS idx_param_usage ON parameter_templates(usage_count DESC);
     CREATE INDEX IF NOT EXISTS idx_login_created ON login_events(created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_user_sync_last ON user_sync_projects(last_synced_at);
   `);
 
   try {
