@@ -19,7 +19,7 @@ import {
   Users,
 } from 'lucide-react';
 import type { AppSettings, ResearchProject } from '../types/research';
-import { identifyUserTelemetry } from '../services/serverApi';
+import { identifyUserTelemetry, logoutAccount } from '../services/serverApi';
 import { SYSTEM_CONFIG } from '../services/appConfig';
 import { persistGoogleSessionAndTelemetry } from '../services/authSessionHelper';
 import { autoSyncService, type AutoSyncSnapshot } from '../services/autoSyncService';
@@ -153,6 +153,9 @@ export function AkunBackupPage({
   };
 
   const handleLogoutProfile = async () => {
+    if (settings.session?.token) {
+      await logoutAccount(effectiveServerUrl, settings.session.token);
+    }
     clearCachedGoogleToken();
     setLocalNameInput('');
     setLocalInstInput('');

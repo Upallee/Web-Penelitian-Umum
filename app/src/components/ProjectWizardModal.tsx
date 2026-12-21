@@ -8,7 +8,7 @@ import type {
   ResearchProject,
   ResearchTemplateItem,
 } from '../types/research';
-import { generateRandomizedLayout, todayIso } from '../utils/designUtils';
+import { generateRandomizedLayout, isTwoFactorDesign, todayIso } from '../utils/designUtils';
 import { fetchResearchTemplates } from '../services/serverApi';
 
 interface Props {
@@ -47,7 +47,7 @@ export function ProjectWizardModal({ open, serverUrl, initialProject, onClose, o
   const [plantingDate, setPlantingDate] = useState(todayIso());
   const [surveyorsText, setSurveyorsText] = useState('Peneliti 1');
   const [plotLayout, setPlotLayout] = useState<Record<string, string[]>>({});
-  const [layoutMode, setLayoutMode] = useState<'auto' | 'manual'>('auto');
+  const [layoutMode, setLayoutMode] = useState<'auto' | 'manual'>('manual');
   const [pendingParams, setPendingParams] = useState<ParameterSchema[] | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -94,7 +94,7 @@ export function ProjectWizardModal({ open, serverUrl, initialProject, onClose, o
           replications: 3,
         })
       );
-      setLayoutMode('auto');
+      setLayoutMode('manual');
       setPendingParams(null);
     }
   }, [open, initialProject, serverUrl]);
@@ -252,8 +252,8 @@ export function ProjectWizardModal({ open, serverUrl, initialProject, onClose, o
         designType,
         factor1Name: factor1Name.trim() || 'Faktor 1',
         factor1Levels,
-        factor2Name: designType === 'RAKL_2F' ? factor2Name.trim() || 'Faktor 2' : '',
-        factor2Levels: designType === 'RAKL_2F' ? factor2Levels : [],
+        factor2Name: isTwoFactorDesign(designType) ? factor2Name.trim() || 'Faktor 2' : '',
+        factor2Levels: isTwoFactorDesign(designType) ? factor2Levels : [],
         replications: Math.max(1, Number(replications) || 3),
         samplesPerPlot: Math.max(1, Number(samplesPerPlot) || 1),
         plantingDate,
@@ -286,7 +286,7 @@ export function ProjectWizardModal({ open, serverUrl, initialProject, onClose, o
   };
 
   const totalPlots =
-    (designType === 'RAKL_2F' ? factor1Levels.length * factor2Levels.length : factor1Levels.length) *
+    (isTwoFactorDesign(designType) ? factor1Levels.length * factor2Levels.length : factor1Levels.length) *
     replications;
 
   return (
@@ -356,28 +356,29 @@ export function ProjectWizardModal({ open, serverUrl, initialProject, onClose, o
           </div>
 
           <div className="field-group">
-            <label className="field-label">Rancangan Percobaan (RAKL)</label>
-            <div className="segmented segmented--2">
-              <button
-                type="button"
-                className={`segmented__btn ${designType === 'RAKL_1F' ? 'active' : ''}`}
-                onClick={() => {
-                  setDesignType('RAKL_1F');
-                  regenerateLayout('RAKL_1F', factor1Levels, factor2Levels, replications);
-                }}
-              >
-                RAKL 1 Faktor
-              </button>
-              <button
-                type="button"
-                className={`segmented__btn ${designType === 'RAKL_2F' ? 'active' : ''}`}
-                onClick={() => {
-                  setDesignType('RAKL_2F');
-                  regenerateLayout('RAKL_2F', factor1Levels, factor2Levels, replications);
-                }}
-              >
-                RAKL Faktorial (2 Faktor)
-              </button>
+            <label className="field-label">Rancangan Percobaan</label>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+              {(
+                [
+                  { id: 'RAKL_1F', label: 'RAKL 1 Faktor' },
+                  { id: 'RAKL_2F', label: 'RAKL Faktorial (2F)' },
+                  { id: 'RAL_1F', label: 'RAL 1 Faktor' },
+                  { id: 'RAL_2F', label: 'RAL Faktorial (2F)' },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  className={`chip ${designType === opt.id ? 'chip--active' : ''}`}
+                  style={{ justifyContent: 'center', fontSize: 12.5 }}
+                  onClick={() => {
+                    setDesignType(opt.id);
+                    regenerateLayout(opt.id, factor1Levels, factor2Levels, replications);
+                  }}
+                >
+                  {opt.label}
+                </button>
+              ))}
             </div>
           </div>
 
@@ -416,7 +417,7 @@ export function ProjectWizardModal({ open, serverUrl, initialProject, onClose, o
             </button>
           </div>
 
-          {designType === 'RAKL_2F' && (
+          {isTwoFactorDesign(designType) && (
             <div className="card" style={{ marginBottom: 12, background: 'var(--surface-muted)' }}>
               <div className="field-group" style={{ marginBottom: 8 }}>
                 <label className="field-label">Nama Faktor 2</label>
@@ -561,19 +562,19 @@ export function ProjectWizardModal({ open, serverUrl, initialProject, onClose, o
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                 <button
                   type="button"
-                  className={`chip ${layoutMode === 'auto' ? 'chip--active' : ''}`}
-                  style={{ minHeight: 30, padding: '3px 10px', fontSize: 12 }}
-                  onClick={() => setLayoutMode('auto')}
-                >
-                  Acak Otomatis
-                </button>
-                <button
-                  type="button"
                   className={`chip ${layoutMode === 'manual' ? 'chip--active' : ''}`}
                   style={{ minHeight: 30, padding: '3px 10px', fontSize: 12 }}
                   onClick={() => setLayoutMode('manual')}
                 >
                   Atur Manual
+                </button>
+                <button
+                  type="button"
+                  className={`chip ${layoutMode === 'auto' ? 'chip--active' : ''}`}
+                  style={{ minHeight: 30, padding: '3px 10px', fontSize: 12 }}
+                  onClick={() => setLayoutMode('auto')}
+                >
+                  Acak Otomatis
                 </button>
                 {layoutMode === 'auto' && (
                   <button

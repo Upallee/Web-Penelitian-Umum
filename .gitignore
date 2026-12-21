@@ -6,6 +6,7 @@ server/data/*.db*
 app/android/app/build/
 app/android/.gradle/
 app/android/local.properties
+docs/redesign-reference
 .DS_Store
 Thumbs.db
 xxxx.apps.googleusercontent.com.json

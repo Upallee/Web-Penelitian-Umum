@@ -1,11 +1,25 @@
-import type { FactorLevel, ObservationEntry, PlantStatusRecord, ResearchProject } from '../types/research';
+import type {
+  DesignType,
+  FactorLevel,
+  ObservationEntry,
+  PlantStatusRecord,
+  ResearchProject,
+} from '../types/research';
+
+export function isTwoFactorDesign(designType: DesignType): boolean {
+  return designType === 'RAKL_2F' || designType === 'RAL_2F';
+}
+
+export function isRalDesign(designType: DesignType): boolean {
+  return designType === 'RAL_1F' || designType === 'RAL_2F';
+}
 
 export function getTreatmentCombinations(project: ResearchProject): {
   treatmentCode: string;
   f1: FactorLevel;
   f2: FactorLevel | null;
 }[] {
-  if (project.designType === 'RAKL_1F' || project.factor2Levels.length === 0) {
+  if (!isTwoFactorDesign(project.designType) || project.factor2Levels.length === 0) {
     return project.factor1Levels.map((f1) => ({
       treatmentCode: f1.code,
       f1,
@@ -44,6 +58,15 @@ export function generateRandomizedLayout(
 ): Record<string, string[]> {
   const combos = getTreatmentCombinations(project as ResearchProject).map((c) => c.treatmentCode);
   const reps = getReplicationLabels(project.replications);
+  if (isRalDesign(project.designType)) {
+    const allUnits: string[] = [];
+    for (const rep of reps) {
+      for (const code of combos) {
+        allUnits.push(`${rep}-${code}`);
+      }
+    }
+    return { RAL: shuffleArray(allUnits, rng) };
+  }
   const layout: Record<string, string[]> = {};
   for (const rep of reps) {
     layout[rep] = shuffleArray(combos, rng);

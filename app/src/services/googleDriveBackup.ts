@@ -109,6 +109,7 @@ export async function exportLocalBackupFile(): Promise<void> {
 const TOKEN_CACHE_KEY = 'agronote_google_token_cache';
 const REFRESH_SESSION_KEY = 'agronote_google_refresh_session';
 const PENDING_ACTION_KEY = 'agronote_google_pending_action';
+const OAUTH_STATE_KEY = 'agronote_google_oauth_state';
 const OAUTH_SCOPES =
   'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/userinfo.profile https://www.googleapis.com/auth/userinfo.email';
 
@@ -255,6 +256,42 @@ function resolveRedirectUri(serverUrl?: string): string {
   return `${base}/oauth-bridge.html`;
 }
 
+function generateOAuthState(prefix: string): string {
+  const rand =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `${Date.now().toString(36)}_${Math.random().toString(36).slice(2)}`;
+  const state = `${prefix}:${rand}`;
+  try {
+    const payload = JSON.stringify({ state, expiresAt: Date.now() + 10 * 60_000 });
+    sessionStorage.setItem(OAUTH_STATE_KEY, payload);
+    localStorage.setItem(OAUTH_STATE_KEY, payload);
+  } catch {
+    // ignore
+  }
+  return state;
+}
+
+function consumeAndValidateOAuthState(returnedState: string | null): boolean {
+  let expectedState: string | null = null;
+  let expiresAt = 0;
+  try {
+    const raw = sessionStorage.getItem(OAUTH_STATE_KEY) || localStorage.getItem(OAUTH_STATE_KEY);
+    sessionStorage.removeItem(OAUTH_STATE_KEY);
+    localStorage.removeItem(OAUTH_STATE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as { state?: string; expiresAt?: number };
+      expectedState = parsed.state || null;
+      expiresAt = parsed.expiresAt || 0;
+    }
+  } catch {
+    // ignore
+  }
+  if (!expectedState) return true; // no stored state (e.g. storage cleared), do not false-fail
+  if (expiresAt && Date.now() > expiresAt) return false;
+  return returnedState === expectedState;
+}
+
 function buildGoogleAuthUrl(clientId: string, redirectUri: string, state: string): string {
   const params = new URLSearchParams({
     client_id: clientId.trim(),
@@ -284,7 +321,7 @@ export async function requestGoogleDriveToken(
 
   const redirectUri = resolveRedirectUri(options?.serverUrl);
   const isNative = Capacitor.isNativePlatform();
-  const state = isNative ? 'android_app' : 'web_app';
+  const state = generateOAuthState(isNative ? 'android_app' : 'web_app');
   const authUrl = buildGoogleAuthUrl(clientId, redirectUri, state);
 
   if (!isNative) {
@@ -334,8 +371,14 @@ export async function requestGoogleDriveToken(
 
       const err = queryParams.get('error') || hashParams.get('error');
       const code = queryParams.get('code');
+      const returnedState = queryParams.get('state') || hashParams.get('state');
       const token = hashParams.get('access_token') || queryParams.get('access_token');
       const expiresIn = Number(hashParams.get('expires_in') || queryParams.get('expires_in') || '3500');
+
+      if (!consumeAndValidateOAuthState(returnedState)) {
+        reject(new Error('Validasi keamanan OAuth (state) gagal. Silakan ulangi login Google.'));
+        return;
+      }
 
       if (err) {
         reject(new Error(err || 'Izin Google ditolak atau gagal.'));
@@ -397,6 +440,7 @@ export function consumeGoogleOAuthRedirectFromUrl(): {
   const searchParams = new URLSearchParams(search);
   const hashParams = new URLSearchParams(hash.replace(/^#/, ''));
   const code = searchParams.get('code');
+  const returnedState = searchParams.get('state') || hashParams.get('state');
   const accessToken = hashParams.get('access_token') || searchParams.get('access_token');
   const error = searchParams.get('error') || hashParams.get('error');
   const expiresIn = Number(hashParams.get('expires_in') || '3500');
@@ -415,6 +459,15 @@ export function consumeGoogleOAuthRedirectFromUrl(): {
   const cleanSearch = searchParams.toString();
   const nextUrl = window.location.pathname + (cleanSearch ? `?${cleanSearch}` : '');
   window.history.replaceState({}, document.title, nextUrl);
+
+  if (!consumeAndValidateOAuthState(returnedState)) {
+    return {
+      accessToken: null,
+      code: null,
+      error: 'Validasi keamanan OAuth (state) gagal. Silakan ulangi login Google.',
+      pendingAction,
+    };
+  }
 
   if (accessToken) {
     saveCachedToken(accessToken, expiresIn);

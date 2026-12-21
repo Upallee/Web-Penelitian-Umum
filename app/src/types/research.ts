@@ -1,4 +1,4 @@
-export type DesignType = 'RAKL_1F' | 'RAKL_2F';
+export type DesignType = 'RAKL_1F' | 'RAKL_2F' | 'RAL_1F' | 'RAL_2F';
 
 export type ParameterCategory =
   | 'pertumbuhan'

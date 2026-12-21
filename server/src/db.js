@@ -128,6 +128,11 @@ export async function createDatabase({
   } catch {
     // Index already exists or unsupported partial index
   }
+  try {
+    await client.execute(`ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 1`);
+  } catch {
+    // Column already exists
+  }
 
   return {
     client,

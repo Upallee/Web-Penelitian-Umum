@@ -140,4 +140,16 @@ describe('Design & Rekap Engine', () => {
     expect(compareSemver('1.0.0', '1.1.0')).toBe(-1);
     expect(normalizeGithubRepo('https://github.com/hafiz/agronote.git')).toBe('hafiz/agronote');
   });
+
+  it('generates globally randomized RAL layout and computes 2F combinations', () => {
+    const ralLayout = generateRandomizedLayout({
+      designType: 'RAL_2F',
+      factor1Levels: SAMPLE_PROJECT.factor1Levels,
+      factor2Levels: SAMPLE_PROJECT.factor2Levels,
+      replications: 2,
+    });
+    expect(Object.keys(ralLayout)).toEqual(['RAL']);
+    expect(ralLayout.RAL).toHaveLength(8);
+    expect(ralLayout.RAL.every((code) => /^U[12]-V[01]M[01]$/.test(code))).toBe(true);
+  });
 });

@@ -4,12 +4,15 @@ import cors from 'cors';
 import { createDatabase } from './db.js';
 import { seedOfficialTemplates } from './seed.js';
 import {
+  createRequireAuthWithDb,
   decryptSecret,
   encryptSecret,
   extractBearerUser,
+  getAdminKey,
   hashPassword,
-  requireAuth,
   signToken,
+  validateSecurityConfig,
+  verifyBearerWithDb,
   verifyPassword,
   verifyToken,
 } from './auth.js';
@@ -57,6 +60,7 @@ function computeFingerprint(name, schema) {
 }
 
 export async function createApp({ dbUrl, authToken } = {}) {
+  validateSecurityConfig();
   const db = await createDatabase({ dbUrl, authToken });
   await seedOfficialTemplates(db);
 
@@ -64,7 +68,8 @@ export async function createApp({ dbUrl, authToken } = {}) {
   app.use(cors());
   app.use(express.json({ limit: '10mb' }));
 
-  const adminKey = process.env.ADMIN_KEY || 'agronote-admin-dev';
+  const adminKey = getAdminKey();
+  const requireAuth = createRequireAuthWithDb(db);
 
   // Lightweight in-memory rate limiter for auth and collab endpoints
   const rateBuckets = new Map();
@@ -154,7 +159,7 @@ export async function createApp({ dbUrl, authToken } = {}) {
     );
 
     const user = { id, email: cleanEmail, username: cleanUsername || undefined, name: String(name).trim(), institution: String(institution).trim(), role: 'researcher' };
-    const token = signToken(user);
+    const token = signToken({ ...user, tv: 1 });
     return res.status(201).json({ token, user });
   });
 
@@ -189,8 +194,49 @@ export async function createApp({ dbUrl, authToken } = {}) {
       institution: row.institution,
       role: row.role,
     };
-    const token = signToken(user);
+    const tokenVersion = Number(row.token_version || 1);
+    const token = signToken({ ...user, tv: tokenVersion });
     return res.json({ token, user });
+  });
+
+  app.post('/api/auth/logout', requireAuth, async (req, res) => {
+    await db.run('UPDATE users SET token_version = COALESCE(token_version, 1) + 1 WHERE id = ?', [req.user.id]);
+    if (req.body?.revokeGoogleRefresh && req.user.email) {
+      await db.run('DELETE FROM google_refresh_tokens WHERE email = ?', [
+        String(req.user.email).trim().toLowerCase(),
+      ]);
+    }
+    return res.json({ ok: true });
+  });
+
+  app.post('/api/auth/change-password', requireAuth, authLimiter, async (req, res) => {
+    const { currentPassword, newPassword } = req.body || {};
+    if (!currentPassword || !newPassword || String(newPassword).length < 6) {
+      return res.status(400).json({ error: 'Password lama dan password baru (minimal 6 karakter) wajib diisi.' });
+    }
+    const row = await db.get('SELECT id, password_hash, auth_provider FROM users WHERE id = ?', [req.user.id]);
+    if (!row || !row.password_hash) {
+      return res.status(400).json({ error: 'Akun ini tidak menggunakan password lokal server.' });
+    }
+    if (!verifyPassword(String(currentPassword), String(row.password_hash))) {
+      return res.status(401).json({ error: 'Password lama tidak sesuai.' });
+    }
+    const nextHash = hashPassword(String(newPassword));
+    await db.run(
+      'UPDATE users SET password_hash = ?, token_version = COALESCE(token_version, 1) + 1 WHERE id = ?',
+      [nextHash, row.id]
+    );
+    const updated = await db.get('SELECT id, email, username, name, institution, role, token_version FROM users WHERE id = ?', [row.id]);
+    const user = {
+      id: updated.id,
+      email: updated.email,
+      username: updated.username || undefined,
+      name: updated.name,
+      institution: updated.institution,
+      role: updated.role,
+    };
+    const token = signToken({ ...user, tv: Number(updated.token_version || 1) });
+    return res.json({ ok: true, token, user });
   });
 
   app.get('/api/auth/me', requireAuth, async (req, res) => {
@@ -202,14 +248,16 @@ export async function createApp({ dbUrl, authToken } = {}) {
     return res.json({ user: row });
   });
 
-  // Auto-telemetry for Local Profile & Google Sign-In users
-  app.post('/api/auth/identify', async (req, res) => {
+  // Auto-telemetry for Local Profile & Google Sign-In users (protected against overwriting server accounts)
+  app.post('/api/auth/identify', authLimiter, async (req, res) => {
     const {
       deviceUserId,
       name,
       email = '',
       institution = '',
       authProvider = 'local',
+      googleAccessToken,
+      refreshSessionToken,
       platform = 'web',
       appVersion = '1.0.0',
     } = req.body || {};
@@ -219,24 +267,69 @@ export async function createApp({ dbUrl, authToken } = {}) {
     }
 
     const now = new Date().toISOString();
-    const cleanEmail = email
-      ? String(email).trim().toLowerCase()
-      : `${String(deviceUserId || randomUUID()).toLowerCase()}@local.agronote`;
+    const bearerUser = await verifyBearerWithDb(db, req);
 
-    const existing = await db.get('SELECT id FROM users WHERE email = ?', [cleanEmail]);
+    // 1. Registered server account telemetry requires a valid Bearer JWT
+    if (bearerUser) {
+      await db.run('UPDATE users SET last_login_at = ? WHERE id = ?', [now, bearerUser.id]);
+      await db.run(
+        `INSERT INTO login_events (id, user_id, platform, app_version, created_at)
+         VALUES (?, ?, ?, ?, ?)`,
+        [randomUUID(), bearerUser.id, String(platform), String(appVersion), now]
+      );
+      return res.json({ ok: true, userId: bearerUser.id });
+    }
+
+    // 2. Google account telemetry: verify token if provided, never overwrite 'server' accounts
+    let verifiedEmail = '';
+    if (authProvider === 'google') {
+      if (googleAccessToken) {
+        const infoRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+          headers: { Authorization: `Bearer ${googleAccessToken}` },
+        }).catch(() => null);
+        if (infoRes?.ok) {
+          const info = await infoRes.json().catch(() => ({}));
+          if (info.email) verifiedEmail = String(info.email).trim().toLowerCase();
+        }
+      } else if (refreshSessionToken) {
+        const decoded = verifyToken(refreshSessionToken);
+        if (decoded?.kind === 'google_refresh' && decoded.email) {
+          verifiedEmail = String(decoded.email).trim().toLowerCase();
+        }
+      }
+      if (!verifiedEmail) {
+        return res.status(401).json({ error: 'Token Google tidak valid untuk identifikasi akun.' });
+      }
+    }
+
+    const cleanEmail =
+      authProvider === 'google'
+        ? verifiedEmail
+        : `${String(deviceUserId || randomUUID())
+            .trim()
+            .toLowerCase()
+            .replace(/[^a-z0-9._-]/g, '_')}@local.agronote`;
+
+    const existing = await db.get('SELECT id, auth_provider FROM users WHERE LOWER(email) = ?', [cleanEmail]);
     let userId = existing?.id ? String(existing.id) : null;
 
     if (userId) {
-      await db.run(
-        'UPDATE users SET name = ?, institution = ?, last_login_at = ? WHERE id = ?',
-        [String(name).trim(), String(institution).trim(), now, userId]
-      );
+      if (existing.auth_provider === 'server') {
+        // Never overwrite registered server account name/institution from /identify
+        await db.run('UPDATE users SET last_login_at = ? WHERE id = ?', [now, userId]);
+      } else {
+        await db.run(
+          'UPDATE users SET name = ?, institution = ?, last_login_at = ? WHERE id = ?',
+          [String(name).trim(), String(institution).trim(), now, userId]
+        );
+      }
     } else {
       userId = randomUUID();
+      const safeProvider = authProvider === 'google' ? 'google' : 'local';
       await db.run(
         `INSERT INTO users (id, email, name, institution, password_hash, auth_provider, role, created_at, last_login_at)
          VALUES (?, ?, ?, ?, '', ?, 'researcher', ?, ?)`,
-        [userId, cleanEmail, String(name).trim(), String(institution).trim(), String(authProvider), now, now]
+        [userId, cleanEmail, String(name).trim(), String(institution).trim(), safeProvider, now, now]
       );
     }
 
@@ -743,7 +836,7 @@ export async function createApp({ dbUrl, authToken } = {}) {
   // Lightweight Per-Account Sync Bridge (90-day TTL, no full-size photos)
   // ──────────────────────────────────────────────────
   async function resolveSyncUserKey(req) {
-    const bearerUser = extractBearerUser(req);
+    const bearerUser = await verifyBearerWithDb(db, req);
     if (bearerUser?.email) return String(bearerUser.email).trim().toLowerCase();
     const googleToken = req.body?.googleAccessToken;
     if (googleToken) {
@@ -874,7 +967,7 @@ export async function createApp({ dbUrl, authToken } = {}) {
 
   app.get('/api/admin/stats', async (req, res) => {
     const key = req.headers['x-admin-key'] || req.query.key;
-    const user = extractBearerUser(req);
+    const user = await verifyBearerWithDb(db, req);
     if (key !== adminKey && user?.role !== 'admin') {
       return res.status(403).json({ error: 'Admin key tidak valid.' });
     }

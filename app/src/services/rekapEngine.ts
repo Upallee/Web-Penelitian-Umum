@@ -11,6 +11,7 @@ import {
   formatTreatmentDisplay,
   getReplicationLabels,
   getTreatmentCombinations,
+  isTwoFactorDesign,
 } from '../utils/designUtils';
 
 export interface RekapPlotRow {
@@ -147,7 +148,7 @@ export function buildRekapForParameter(
   });
 
   let matrix: MatrixTable | null = null;
-  if (project.designType === 'RAKL_2F' && project.factor2Levels.length > 0) {
+  if (isTwoFactorDesign(project.designType) && project.factor2Levels.length > 0) {
     const rowLabels = project.factor1Levels.map((f) => (labelMode === 'skripsi' ? f.code : f.fieldCode));
     const colLabels = project.factor2Levels.map((f) => (labelMode === 'skripsi' ? f.code : f.fieldCode));
     const cells = project.factor1Levels.map((f1) =>
@@ -291,10 +292,10 @@ export async function buildProjectWorkbook(
       let colCursor = 0;
 
       // Table 1: Rekap Semua Ulangan
-      const fCols = project.designType === 'RAKL_2F' ? 2 : 1;
+      const fCols = isTwoFactorDesign(project.designType) ? 2 : 1;
       const allHeader = [
         project.factor1Name || 'Faktor 1',
-        ...(project.designType === 'RAKL_2F' ? [project.factor2Name || 'Faktor 2'] : []),
+        ...(isTwoFactorDesign(project.designType) ? [project.factor2Name || 'Faktor 2'] : []),
         ...reps,
         'Jumlah',
         'Rata-rata',
@@ -310,7 +311,7 @@ export async function buildProjectWorkbook(
       rekap.allReps.forEach((r, idx) => {
         const rr = headerRow + 1 + idx;
         setCell(ws, rr, colCursor, { t: 's', v: r.f1Label });
-        if (project.designType === 'RAKL_2F') {
+        if (isTwoFactorDesign(project.designType)) {
           setCell(ws, rr, colCursor + 1, { t: 's', v: r.f2Label });
         }
         r.repMeans.forEach((val, rIdx) => {

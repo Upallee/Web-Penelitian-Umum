@@ -1,6 +1,7 @@
 import { updateAppSettings } from '../db/dexieDb';
 import { SYSTEM_CONFIG } from './appConfig';
 import { autoSyncService } from './autoSyncService';
+import { getCachedGoogleToken, getRefreshSessionToken } from './googleDriveBackup';
 import { identifyUserTelemetry } from './serverApi';
 
 export async function persistGoogleSessionAndTelemetry(
@@ -25,5 +26,7 @@ export async function persistGoogleSessionAndTelemetry(
     name: profile.name,
     email: profile.email,
     authProvider: 'google',
+    googleAccessToken: getCachedGoogleToken(),
+    refreshSessionToken: getRefreshSessionToken(),
   });
 }

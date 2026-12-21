@@ -22,6 +22,7 @@ import {
   formatTreatmentDisplay,
   getReplicationLabels,
   isPlantDeadForSchedule,
+  isTwoFactorDesign,
   todayIso,
 } from '../utils/designUtils';
 import { captureNativePhoto, readFileAsDataUrl } from '../utils/photoUtils';
@@ -94,7 +95,7 @@ export function FieldObservationView({
     return project.factor1Levels[0]?.code || '';
   });
   const [f2Code, setF2Code] = useState<string>(() => {
-    if (project.designType !== 'RAKL_2F') return '';
+    if (!isTwoFactorDesign(project.designType)) return '';
     if (initialTarget?.treatmentCode) {
       const match = project.factor2Levels.find((f) => initialTarget.treatmentCode?.endsWith(f.code));
       if (match) return match.code;
@@ -126,7 +127,7 @@ export function FieldObservationView({
   const treatmentCode =
     parameter.scope === 'global'
       ? 'GLOBAL'
-      : project.designType === 'RAKL_2F'
+      : isTwoFactorDesign(project.designType)
         ? `${f1Code}${f2Code}`
         : f1Code;
 
@@ -315,13 +316,13 @@ export function FieldObservationView({
       } else {
         setSampleIndex(1);
         const f2Idx = project.factor2Levels.findIndex((l) => l.code === f2Code);
-        if (project.designType === 'RAKL_2F' && f2Idx >= 0 && f2Idx < project.factor2Levels.length - 1) {
+        if (isTwoFactorDesign(project.designType) && f2Idx >= 0 && f2Idx < project.factor2Levels.length - 1) {
           setF2Code(project.factor2Levels[f2Idx + 1].code);
         } else {
           const f1Idx = project.factor1Levels.findIndex((l) => l.code === f1Code);
           if (f1Idx >= 0 && f1Idx < project.factor1Levels.length - 1) {
             setF1Code(project.factor1Levels[f1Idx + 1].code);
-            if (project.designType === 'RAKL_2F') setF2Code(project.factor2Levels[0]?.code || '');
+            if (isTwoFactorDesign(project.designType)) setF2Code(project.factor2Levels[0]?.code || '');
           }
         }
       }
@@ -420,7 +421,7 @@ export function FieldObservationView({
             ))}
           </div>
 
-          {project.designType === 'RAKL_2F' && (
+          {isTwoFactorDesign(project.designType) && (
             <>
               <div className="field-label" style={{ marginBottom: 6 }}>{project.factor2Name}</div>
               <div className="chip-row" style={{ marginBottom: 12 }}>

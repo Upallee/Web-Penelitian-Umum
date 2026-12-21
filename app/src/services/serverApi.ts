@@ -95,6 +95,44 @@ export async function loginAccount(
   });
 }
 
+export async function logoutAccount(
+  serverUrl: string,
+  token: string,
+  revokeGoogleRefresh = false
+): Promise<void> {
+  const base = normalizeBaseUrl(serverUrl);
+  if (!base || !token) return;
+  try {
+    await fetchJson(`${base}/api/auth/logout`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ revokeGoogleRefresh }),
+    });
+  } catch {
+    // Silent if offline; local session still cleared
+  }
+}
+
+export async function changePassword(
+  serverUrl: string,
+  token: string,
+  currentPassword: string,
+  newPassword: string
+): Promise<UserSession> {
+  const base = normalizeBaseUrl(serverUrl);
+  return fetchJson<UserSession>(`${base}/api/auth/change-password`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ currentPassword, newPassword }),
+  });
+}
+
 export async function identifyUserTelemetry(
   serverUrl: string,
   payload: {
@@ -103,6 +141,8 @@ export async function identifyUserTelemetry(
     email?: string;
     institution?: string;
     authProvider: 'local' | 'google';
+    googleAccessToken?: string | null;
+    refreshSessionToken?: string | null;
   }
 ): Promise<void> {
   const base = normalizeBaseUrl(serverUrl);

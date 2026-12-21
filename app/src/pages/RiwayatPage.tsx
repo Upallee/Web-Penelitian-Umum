@@ -1,13 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Capacitor } from '@capacitor/core';
-import { Directory, Filesystem } from '@capacitor/filesystem';
-import { Share } from '@capacitor/share';
-import { Clock, Download, Image as ImageIcon, Pencil, Trash2, X } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Clock, Image as ImageIcon, Pencil, Trash2 } from 'lucide-react';
 import { ConfirmModal } from '../components/ConfirmModal';
-import {
-  downloadDriveFileBlobUrl,
-  getValidGoogleAccessToken,
-} from '../services/googleDriveBackup';
+import { PhotoPreviewModal } from '../components/PhotoPreviewModal';
 import type { ObservationEntry, ParameterDefinition, ResearchProject } from '../types/research';
 import { formatPlotDisplay, todayIso } from '../utils/designUtils';
 import { formatScheduleLabel } from '../services/rekapEngine';
@@ -46,100 +40,6 @@ export function RiwayatPage({
     title: string;
     fileName: string;
   } | null>(null);
-  const [fullImageUrl, setFullImageUrl] = useState<string | null>(null);
-  const [loadingFullImage, setLoadingFullImage] = useState(false);
-  const [photoError, setPhotoError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    let objectUrlToRevoke: string | null = null;
-
-    if (!previewEntry) {
-      setFullImageUrl(null);
-      setLoadingFullImage(false);
-      setPhotoError(null);
-      return;
-    }
-
-    const { entry } = previewEntry;
-    setFullImageUrl(entry.photoDataUrl || null);
-    setPhotoError(null);
-
-    if (entry.driveFileId) {
-      setLoadingFullImage(true);
-      void (async () => {
-        try {
-          const token = await getValidGoogleAccessToken();
-          if (!token) {
-            if (active && !entry.photoDataUrl) {
-              setPhotoError('Sesi Google tidak aktif. Silakan masuk ulang di menu Akun untuk membuka foto penuh.');
-            }
-            return;
-          }
-          const blobUrl = await downloadDriveFileBlobUrl(token, entry.driveFileId!);
-          if (!active) {
-            URL.revokeObjectURL(blobUrl);
-            return;
-          }
-          objectUrlToRevoke = blobUrl;
-          setFullImageUrl(blobUrl);
-        } catch (err) {
-          if (active && !entry.photoDataUrl) {
-            setPhotoError(err instanceof Error ? err.message : 'Gagal memuat foto dari Google Drive.');
-          }
-        } finally {
-          if (active) setLoadingFullImage(false);
-        }
-      })();
-    }
-
-    return () => {
-      active = false;
-      if (objectUrlToRevoke) {
-        URL.revokeObjectURL(objectUrlToRevoke);
-      }
-    };
-  }, [previewEntry]);
-
-  const handleDownloadPreviewPhoto = async () => {
-    if (!fullImageUrl || !previewEntry) return;
-    const fileName = previewEntry.fileName || `AgroNote_Foto_${Date.now()}.jpg`;
-    try {
-      const res = await fetch(fullImageUrl);
-      const blob = await res.blob();
-      if (Capacitor.isNativePlatform()) {
-        const base64 = await new Promise<string>((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => {
-            const raw = String(reader.result || '');
-            resolve(raw.includes(',') ? raw.split(',')[1] : raw);
-          };
-          reader.onerror = () => reject(new Error('Gagal membaca data foto.'));
-          reader.readAsDataURL(blob);
-        });
-        const written = await Filesystem.writeFile({
-          path: fileName,
-          data: base64,
-          directory: Directory.Cache,
-        });
-        await Share.share({
-          title: fileName,
-          url: written.uri,
-        });
-        return;
-      }
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = fileName;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-    } catch (err) {
-      setPhotoError(err instanceof Error ? err.message : 'Gagal mengunduh foto.');
-    }
-  };
 
   const groupedByDay = useMemo(() => {
     const filtered =
@@ -327,93 +227,12 @@ export function RiwayatPage({
         }}
       />
 
-      {previewEntry && (
-        <div
-          className="modal-overlay"
-          onClick={() => setPreviewEntry(null)}
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(0,0,0,0.65)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: 16,
-            zIndex: 1200,
-          }}
-        >
-          <div
-            className="card"
-            onClick={(e) => e.stopPropagation()}
-            style={{
-              width: '100%',
-              maxWidth: 520,
-              maxHeight: '90vh',
-              overflow: 'auto',
-              padding: 16,
-            }}
-          >
-            <div className="row-between" style={{ marginBottom: 10 }}>
-              <div style={{ fontWeight: 800, fontSize: 15 }}>{previewEntry.title}</div>
-              <button
-                type="button"
-                className="btn btn--secondary btn--sm"
-                onClick={() => setPreviewEntry(null)}
-                aria-label="Tutup preview foto"
-              >
-                <X size={16} />
-              </button>
-            </div>
-
-            {loadingFullImage && (
-              <div className="field-hint" style={{ marginBottom: 8 }}>
-                Mengambil resolusi penuh dari Google Drive...
-              </div>
-            )}
-
-            {photoError && (
-              <div
-                style={{
-                  marginBottom: 10,
-                  padding: 10,
-                  borderRadius: 8,
-                  background: 'rgba(220,38,38,0.1)',
-                  color: '#b91c1c',
-                  fontSize: 13,
-                }}
-              >
-                {photoError}
-              </div>
-            )}
-
-            {fullImageUrl && (
-              <img
-                src={fullImageUrl}
-                alt={previewEntry.title}
-                style={{
-                  width: '100%',
-                  maxHeight: '62vh',
-                  objectFit: 'contain',
-                  borderRadius: 8,
-                  border: '1px solid var(--line)',
-                  background: '#000',
-                }}
-              />
-            )}
-
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginTop: 12 }}>
-              <span className="field-hint" style={{ fontSize: 12, wordBreak: 'break-all' }}>
-                {previewEntry.fileName}
-              </span>
-              {fullImageUrl && (
-                <button type="button" className="btn btn--primary btn--sm" onClick={() => void handleDownloadPreviewPhoto()}>
-                  <Download size={14} /> Download Foto
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+      <PhotoPreviewModal
+        entry={previewEntry?.entry || null}
+        title={previewEntry?.title || ''}
+        fileName={previewEntry?.fileName || ''}
+        onClose={() => setPreviewEntry(null)}
+      />
     </div>
   );
 }

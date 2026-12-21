@@ -11,6 +11,8 @@ import {
   calculateHst,
   formatTreatmentDisplay,
   getTreatmentCombinations,
+  isRalDesign,
+  isTwoFactorDesign,
   todayIso,
 } from '../utils/designUtils';
 
@@ -287,29 +289,64 @@ export function BerandaPage({
           </div>
           <span className="badge badge--leaf">{entries.length} entri</span>
         </div>
-        <div className="heatmap-grid">
-          {Object.entries(activeProject.plotLayout).map(([rep, codes]) => (
-            <div key={rep} className="rep-col">
-              <div className="rep-col__title">{rep}</div>
-              {codes.map((tCode, idx) => {
-                const pCode = buildPlotCode(rep, tCode);
+        {isRalDesign(activeProject.designType) ? (
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(78px, 1fr))',
+              gap: 6,
+              marginTop: 10,
+            }}
+          >
+            {Object.entries(activeProject.plotLayout).flatMap(([rep, codes]) =>
+              codes.map((rawCode, idx) => {
+                const dashIdx = rawCode.indexOf('-');
+                const unitRep = dashIdx > 0 ? rawCode.slice(0, dashIdx) : rep;
+                const tCode = dashIdx > 0 ? rawCode.slice(dashIdx + 1) : rawCode;
+                const pCode = buildPlotCode(unitRep, tCode);
                 const count = plotCompletionMap.get(pCode) || 0;
                 const cls = count > 3 ? 'plot-pill--done' : count > 0 ? 'plot-pill--partial' : '';
                 return (
                   <button
-                    key={`${rep}-${tCode}-${idx}`}
+                    key={`${unitRep}-${tCode}-${idx}`}
                     type="button"
                     className={`plot-pill ${cls}`}
-                    onClick={() => setSelectedPlotModal({ rep, treatmentCode: tCode })}
+                    onClick={() => setSelectedPlotModal({ rep: unitRep, treatmentCode: tCode })}
                   >
-                    <span>{formatTreatmentDisplay(tCode, activeProject, labelMode)}</span>
+                    <span>
+                      {unitRep}-{formatTreatmentDisplay(tCode, activeProject, labelMode)}
+                    </span>
                     <span style={{ fontSize: 9.5, opacity: 0.72 }}>{count} data</span>
                   </button>
                 );
-              })}
-            </div>
-          ))}
-        </div>
+              })
+            )}
+          </div>
+        ) : (
+          <div className="heatmap-grid">
+            {Object.entries(activeProject.plotLayout).map(([rep, codes]) => (
+              <div key={rep} className="rep-col">
+                <div className="rep-col__title">{rep}</div>
+                {codes.map((tCode, idx) => {
+                  const pCode = buildPlotCode(rep, tCode);
+                  const count = plotCompletionMap.get(pCode) || 0;
+                  const cls = count > 3 ? 'plot-pill--done' : count > 0 ? 'plot-pill--partial' : '';
+                  return (
+                    <button
+                      key={`${rep}-${tCode}-${idx}`}
+                      type="button"
+                      className={`plot-pill ${cls}`}
+                      onClick={() => setSelectedPlotModal({ rep, treatmentCode: tCode })}
+                    >
+                      <span>{formatTreatmentDisplay(tCode, activeProject, labelMode)}</span>
+                      <span style={{ fontSize: 9.5, opacity: 0.72 }}>{count} data</span>
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Kamus Notasi Modal */}
@@ -329,7 +366,7 @@ export function BerandaPage({
                 <span style={{ fontSize: 14 }}>{l.description}</span>
               </div>
             ))}
-            {activeProject.designType === 'RAKL_2F' && (
+            {isTwoFactorDesign(activeProject.designType) && (
               <>
                 <h4 style={{ margin: '14px 0 8px' }}>{activeProject.factor2Name}</h4>
                 {activeProject.factor2Levels.map((l) => (

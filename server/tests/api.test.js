@@ -1,6 +1,7 @@
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createApp } from '../src/app.js';
+import { validateSecurityConfig } from '../src/auth.js';
 
 describe('AgroNote Server API', () => {
   let server;
@@ -226,5 +227,115 @@ describe('AgroNote Server API', () => {
     assert.equal(synced.projects.length, 1);
     assert.equal(synced.projects[0].entries[0].driveFileId, 'drive_abc123');
     assert.equal(synced.projects[0].entries[0].photoDataUrl, undefined);
+  });
+
+  it('rejects unauthenticated google identify and prevents overwriting server profiles', async () => {
+    const fakeGoogleRes = await fetch(`${baseUrl}/api/auth/identify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        deviceUserId: 'x',
+        name: 'Hacker',
+        email: 'hafiz@example.com',
+        authProvider: 'google',
+      }),
+    });
+    assert.equal(fakeGoogleRes.status, 401);
+
+    const localSpoofRes = await fetch(`${baseUrl}/api/auth/identify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        deviceUserId: 'hafiz@example.com',
+        name: 'Spoofed Name',
+        email: 'hafiz@example.com',
+        authProvider: 'local',
+      }),
+    });
+    assert.equal(localSpoofRes.status, 200);
+
+    const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identifier: 'hafiz_p', password: 'password123' }),
+    });
+    const loginData = await loginRes.json();
+    assert.equal(loginData.user.name, 'Hafiz Peneliti');
+  });
+
+  it('revokes old JWT tokens on logout and password change via token_version', async () => {
+    const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identifier: 'hafiz_p', password: 'password123' }),
+    });
+    const { token: token1 } = await loginRes.json();
+
+    const meOk = await fetch(`${baseUrl}/api/auth/me`, {
+      headers: { Authorization: `Bearer ${token1}` },
+    });
+    assert.equal(meOk.status, 200);
+
+    const logoutRes = await fetch(`${baseUrl}/api/auth/logout`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token1}` },
+    });
+    assert.equal(logoutRes.status, 200);
+
+    // Old token must now be rejected
+    const meRevoked = await fetch(`${baseUrl}/api/auth/me`, {
+      headers: { Authorization: `Bearer ${token1}` },
+    });
+    assert.equal(meRevoked.status, 401);
+
+    // Re-login and change password
+    const loginRes2 = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identifier: 'hafiz_p', password: 'password123' }),
+    });
+    const { token: token2 } = await loginRes2.json();
+
+    const cpRes = await fetch(`${baseUrl}/api/auth/change-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token2}` },
+      body: JSON.stringify({ currentPassword: 'password123', newPassword: 'newpassword456' }),
+    });
+    assert.equal(cpRes.status, 200);
+    const cpData = await cpRes.json();
+    assert.ok(cpData.token);
+
+    // token2 must be revoked, new token must work
+    const oldAfterCp = await fetch(`${baseUrl}/api/auth/me`, {
+      headers: { Authorization: `Bearer ${token2}` },
+    });
+    assert.equal(oldAfterCp.status, 401);
+
+    const newAfterCp = await fetch(`${baseUrl}/api/auth/me`, {
+      headers: { Authorization: `Bearer ${cpData.token}` },
+    });
+    assert.equal(newAfterCp.status, 200);
+  });
+
+  it('requires strong JWT_SECRET and ADMIN_KEY in production', () => {
+    const prevEnv = process.env.NODE_ENV;
+    const prevJwt = process.env.JWT_SECRET;
+    const prevAdmin = process.env.ADMIN_KEY;
+    try {
+      process.env.NODE_ENV = 'production';
+      delete process.env.JWT_SECRET;
+      delete process.env.ADMIN_KEY;
+      assert.throws(() => validateSecurityConfig(), /JWT_SECRET/);
+
+      process.env.JWT_SECRET = 'a'.repeat(32);
+      process.env.ADMIN_KEY = 'b'.repeat(16);
+      assert.doesNotThrow(() => validateSecurityConfig());
+    } finally {
+      process.env.NODE_ENV = prevEnv;
+      if (prevJwt !== undefined) process.env.JWT_SECRET = prevJwt;
+      else delete process.env.JWT_SECRET;
+      if (prevAdmin !== undefined) process.env.ADMIN_KEY = prevAdmin;
+      else delete process.env.ADMIN_KEY;
+    }
   });
 });

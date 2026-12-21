@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Copy, Download, FileSpreadsheet, TrendingUp } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { Copy, Download, FileSpreadsheet, Image as ImageIcon, TrendingUp, X } from 'lucide-react';
 import type {
   ObservationEntry,
   ParameterDefinition,
@@ -12,7 +13,8 @@ import {
   formatScheduleLabel,
   getScheduleSlotsForParam,
 } from '../services/rekapEngine';
-import { getReplicationLabels } from '../utils/designUtils';
+import { formatPlotDisplay, getReplicationLabels, isTwoFactorDesign } from '../utils/designUtils';
+import { PhotoPreviewModal } from '../components/PhotoPreviewModal';
 import { useToast } from '../components/Toast';
 
 interface Props {
@@ -28,6 +30,15 @@ export function RekapPage({ project, parameters, entries, labelMode }: Props) {
   const [selectedParamId, setSelectedParamId] = useState<string>('');
   const [selectedSlot, setSelectedSlot] = useState<string>('default');
   const [mode, setMode] = useState<'kombinasi' | 'mentah'>('kombinasi');
+  const [photoFinderOpen, setPhotoFinderOpen] = useState(false);
+  const [photoRep, setPhotoRep] = useState<string>('all');
+  const [photoTreatmentQuery, setPhotoTreatmentQuery] = useState<string>('');
+  const [photoSample, setPhotoSample] = useState<string>('all');
+  const [previewPhoto, setPreviewPhoto] = useState<{
+    entry: ObservationEntry;
+    title: string;
+    fileName: string;
+  } | null>(null);
 
   const selectedParam = useMemo(
     () => rekapableParams.find((p) => p.id === selectedParamId) || rekapableParams[0] || null,
@@ -53,6 +64,33 @@ export function RekapPage({ project, parameters, entries, labelMode }: Props) {
     );
   }
 
+  const paramPhotoEntries = useMemo(() => {
+    if (!selectedParam) return [];
+    return entries
+      .filter((e) => e.parameterId === selectedParam.id && (e.photoDataUrl || e.driveFileId))
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  }, [entries, selectedParam]);
+
+  const filteredPhotoEntries = useMemo(() => {
+    const q = photoTreatmentQuery.trim().toLowerCase();
+    return paramPhotoEntries.filter((e) => {
+      if (photoRep !== 'all' && String(e.replication) !== photoRep) return false;
+      if (photoSample !== 'all' && String(e.sampleIndex || '') !== photoSample) return false;
+      if (q) {
+        const plotText = project
+          ? formatPlotDisplay(e.replication, e.treatmentCode, project, labelMode).toLowerCase()
+          : '';
+        if (
+          !e.treatmentCode.toLowerCase().includes(q) &&
+          !plotText.includes(q)
+        ) {
+          return false;
+        }
+      }
+      return true;
+    });
+  }, [paramPhotoEntries, photoRep, photoSample, photoTreatmentQuery, project, labelMode]);
+
   const reps = getReplicationLabels(project.replications);
   const rekapData = selectedParam
     ? buildRekapForParameter(project, selectedParam, entries, selectedSlot, labelMode)
@@ -68,7 +106,7 @@ export function RekapPage({ project, parameters, entries, labelMode }: Props) {
     if (!rekapData) return;
     const header = [
       project.factor1Name,
-      ...(project.designType === 'RAKL_2F' ? [project.factor2Name] : []),
+      ...(isTwoFactorDesign(project.designType) ? [project.factor2Name] : []),
       ...reps,
       'Jumlah',
       'Rata-rata',
@@ -76,7 +114,7 @@ export function RekapPage({ project, parameters, entries, labelMode }: Props) {
     const lines = rekapData.allReps.map((r) =>
       [
         r.f1Label,
-        ...(project.designType === 'RAKL_2F' ? [r.f2Label] : []),
+        ...(isTwoFactorDesign(project.designType) ? [r.f2Label] : []),
         ...r.repMeans.map((v) => v ?? ''),
         r.totalSum ?? '',
         r.grandMean ?? '',
@@ -163,19 +201,32 @@ export function RekapPage({ project, parameters, entries, labelMode }: Props) {
                 ))}
               </select>
             </div>
-            {selectedParam && slots.length > 1 && (
-              <div className="chip-row">
-                {slots.map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    className={`chip ${selectedSlot === s ? 'chip--active' : ''}`}
-                    style={{ minHeight: 30, padding: '3px 10px', fontSize: 12 }}
-                    onClick={() => setSelectedSlot(s)}
-                  >
-                    {formatScheduleLabel(selectedParam, s)}
-                  </button>
-                ))}
+            {selectedParam && (
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
+                {slots.length > 1 ? (
+                  <div className="chip-row" style={{ margin: 0 }}>
+                    {slots.map((s) => (
+                      <button
+                        key={s}
+                        type="button"
+                        className={`chip ${selectedSlot === s ? 'chip--active' : ''}`}
+                        style={{ minHeight: 30, padding: '3px 10px', fontSize: 12 }}
+                        onClick={() => setSelectedSlot(s)}
+                      >
+                        {formatScheduleLabel(selectedParam, s)}
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <span />
+                )}
+                <button
+                  type="button"
+                  className="btn btn--secondary btn--sm"
+                  onClick={() => setPhotoFinderOpen(true)}
+                >
+                  <ImageIcon size={14} /> Cari &amp; Download Foto ({paramPhotoEntries.length})
+                </button>
               </div>
             )}
           </>
@@ -229,7 +280,7 @@ export function RekapPage({ project, parameters, entries, labelMode }: Props) {
                 <thead>
                   <tr>
                     <th>{project.factor1Name}</th>
-                    {project.designType === 'RAKL_2F' && <th>{project.factor2Name}</th>}
+                    {isTwoFactorDesign(project.designType) && <th>{project.factor2Name}</th>}
                     {reps.map((r) => (
                       <th key={r} className="num">{r}</th>
                     ))}
@@ -241,7 +292,7 @@ export function RekapPage({ project, parameters, entries, labelMode }: Props) {
                   {rekapData.allReps.map((r) => (
                     <tr key={r.treatmentCode}>
                       <td className="mono">{r.f1Label}</td>
-                      {project.designType === 'RAKL_2F' && <td className="mono">{r.f2Label}</td>}
+                      {isTwoFactorDesign(project.designType) && <td className="mono">{r.f2Label}</td>}
                       {r.repMeans.map((v, idx) => (
                         <td key={idx} className="mono num">{v ?? '—'}</td>
                       ))}
@@ -324,6 +375,200 @@ export function RekapPage({ project, parameters, entries, labelMode }: Props) {
           </div>
         </div>
       )}
+
+      {photoFinderOpen &&
+        selectedParam &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            onClick={() => setPhotoFinderOpen(false)}
+            style={{
+              position: 'fixed',
+              inset: 0,
+              background: 'rgba(15, 20, 15, 0.72)',
+              backdropFilter: 'blur(3px)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: 16,
+              zIndex: 9998,
+            }}
+          >
+            <div
+              className="card"
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                width: '100%',
+                maxWidth: 560,
+                maxHeight: '88dvh',
+                overflow: 'auto',
+                padding: 16,
+                margin: 0,
+              }}
+            >
+              <div className="row-between" style={{ marginBottom: 12 }}>
+                <div style={{ fontWeight: 800, fontSize: 16 }}>
+                  Foto Dokumentasi — {selectedParam.name}
+                </div>
+                <button
+                  type="button"
+                  className="btn btn--secondary btn--sm"
+                  onClick={() => setPhotoFinderOpen(false)}
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
+                  gap: 8,
+                  marginBottom: 12,
+                }}
+              >
+                <div className="field-group" style={{ margin: 0 }}>
+                  <label className="field-label">Kode Perlakuan</label>
+                  <input
+                    className="input"
+                    placeholder="cth: P0B0"
+                    value={photoTreatmentQuery}
+                    onChange={(e) => setPhotoTreatmentQuery(e.target.value)}
+                  />
+                </div>
+                <div className="field-group" style={{ margin: 0 }}>
+                  <label className="field-label">Ulangan</label>
+                  <select
+                    className="select"
+                    value={photoRep}
+                    onChange={(e) => setPhotoRep(e.target.value)}
+                  >
+                    <option value="all">Semua Ulangan</option>
+                    {Array.from({ length: project.replications }, (_, i) => (
+                      <option key={i + 1} value={String(i + 1)}>
+                        U{i + 1}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                {selectedParam.scope === 'per_sampel' && (
+                  <div className="field-group" style={{ margin: 0 }}>
+                    <label className="field-label">Sampel</label>
+                    <select
+                      className="select"
+                      value={photoSample}
+                      onChange={(e) => setPhotoSample(e.target.value)}
+                    >
+                      <option value="all">Semua Sampel</option>
+                      {Array.from({ length: project.samplesPerPlot }, (_, i) => (
+                        <option key={i + 1} value={String(i + 1)}>
+                          Sampel {i + 1}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </div>
+
+              {filteredPhotoEntries.length === 0 ? (
+                <div className="card" style={{ textAlign: 'center', color: 'var(--ink-soft)', margin: 0 }}>
+                  Tidak ada foto yang cocok untuk filter ini.
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  {filteredPhotoEntries.map((entry) => {
+                    const plotText = formatPlotDisplay(
+                      entry.replication,
+                      entry.treatmentCode,
+                      project,
+                      labelMode
+                    );
+                    const fileName =
+                      entry.driveFileName ||
+                      `${plotText}${entry.sampleIndex ? `_S${entry.sampleIndex}` : ''}_${entry.dateObserved}.jpg`.replace(/[^\w.-]+/g, '_');
+                    const title = `${selectedParam.name} • ${plotText}${entry.sampleIndex ? ` • Sampel ${entry.sampleIndex}` : ''}`;
+
+                    return (
+                      <div
+                        key={entry.id}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 10,
+                          padding: 10,
+                          borderRadius: 10,
+                          border: '1px solid var(--line)',
+                          background: 'var(--surface-muted)',
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                          {entry.photoDataUrl ? (
+                            <img
+                              src={entry.photoDataUrl}
+                              alt={title}
+                              style={{
+                                width: 56,
+                                height: 44,
+                                objectFit: 'cover',
+                                borderRadius: 6,
+                                border: '1px solid var(--line)',
+                                flexShrink: 0,
+                              }}
+                            />
+                          ) : (
+                            <div
+                              style={{
+                                width: 56,
+                                height: 44,
+                                borderRadius: 6,
+                                border: '1px solid var(--line)',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                flexShrink: 0,
+                              }}
+                            >
+                              <ImageIcon size={18} color="var(--leaf)" />
+                            </div>
+                          )}
+                          <div style={{ minWidth: 0 }}>
+                            <div style={{ fontWeight: 700, fontSize: 13.5 }} className="mono">
+                              {plotText}
+                              {entry.sampleIndex ? ` • S${entry.sampleIndex}` : ''}
+                            </div>
+                            <div className="field-hint" style={{ fontSize: 12 }}>
+                              {entry.dateObserved}
+                              {entry.scheduleSlot !== 'default'
+                                ? ` • ${formatScheduleLabel(selectedParam, entry.scheduleSlot)}`
+                                : ''}
+                            </div>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          className="btn btn--primary btn--sm"
+                          style={{ flexShrink: 0 }}
+                          onClick={() => setPreviewPhoto({ entry, title, fileName })}
+                        >
+                          <Download size={14} /> Buka / Unduh
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>,
+          document.body
+        )}
+
+      <PhotoPreviewModal
+        entry={previewPhoto?.entry || null}
+        title={previewPhoto?.title || ''}
+        fileName={previewPhoto?.fileName || ''}
+        onClose={() => setPreviewPhoto(null)}
+      />
     </div>
   );
 }
