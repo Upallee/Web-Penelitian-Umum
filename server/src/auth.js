@@ -24,9 +24,9 @@ export function validateSecurityConfig() {
       'SECURITY ERROR: JWT_SECRET wajib diset di environment variable production (minimal 32 karakter, bukan default).'
     );
   }
-  if (!adminKey || adminKey === DEV_FALLBACK_ADMIN_KEY || adminKey.length < 16) {
+  if (!adminKey || adminKey === DEV_FALLBACK_ADMIN_KEY || adminKey.length < 6) {
     throw new Error(
-      'SECURITY ERROR: ADMIN_KEY wajib diset di environment variable production (minimal 16 karakter, bukan default).'
+      'SECURITY ERROR: ADMIN_KEY wajib diset di environment variable production (minimal 6 karakter, bukan default).'
     );
   }
 }
