@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { AlertTriangle, CheckCircle2, Download, LogIn, ShieldAlert, UserPlus, X } from 'lucide-react';
 import { APP_VERSION } from '../services/appUpdater';
@@ -78,6 +78,19 @@ export function OpeningScreen({
   const [joinName, setJoinName] = useState('');
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const panelInnerRef = useRef<HTMLDivElement | null>(null);
+  const [panelHeight, setPanelHeight] = useState<number | null>(null);
+
+  useEffect(() => {
+    const el = panelInnerRef.current;
+    if (!el) return;
+    const measure = () => setPanelHeight(el.offsetHeight);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const obs = new ResizeObserver(measure);
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, [mode, forgotOpen, errorMsg]);
   const [consentModal, setConsentModal] = useState<'signup' | 'google' | null>(null);
   const [consentChecked, setConsentChecked] = useState(false);
 
@@ -300,6 +313,11 @@ export function OpeningScreen({
           </div>
         )}
 
+        <div
+          className="opening-panel-stage"
+          style={{ height: panelHeight !== null ? `${panelHeight}px` : 'auto' }}
+        >
+          <div ref={panelInnerRef}>
         {mode === 'login' && (
           <div key="panel-login" className="opening-panel-morph">
             <form onSubmit={handleLoginSubmit}>
@@ -616,6 +634,8 @@ export function OpeningScreen({
             </button>
           </form>
         )}
+          </div>
+        </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: 16, gap: 10, textAlign: 'center' }}>
           {!Capacitor.isNativePlatform() ? (

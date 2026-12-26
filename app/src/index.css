@@ -1113,7 +1113,12 @@ button, input, select, textarea {
   }
 }
 .opening-panel-morph {
-  animation: morphPanelIn 0.26s var(--spring) both;
+  animation: morphPanelIn 0.28s var(--spring) both;
+}
+
+.opening-panel-stage {
+  overflow: hidden;
+  transition: height 0.34s var(--spring);
 }
 
 /* Shared-element style handoff & skeleton shimmer */
