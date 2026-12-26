@@ -581,8 +581,11 @@ export function AkunBackupPage({
                 </div>
 
                 <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700, fontSize: 13.5, marginBottom: 6 }}>
-                    <Crown size={15} color="var(--gold)" /> Aktivasi Kode Pro (Mayar / Lynk.id)
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700, fontSize: 13.5, marginBottom: 4 }}>
+                    <Crown size={15} color="var(--gold)" /> Aktivasi Kode Lisensi Pro
+                  </div>
+                  <div className="field-hint" style={{ marginBottom: 8 }}>
+                    Jika email pembelian sama dengan akun Anda, Pro aktif otomatis saat online. Kotak di bawah untuk input kode cadangan / promo.
                   </div>
                   <div style={{ display: 'flex', gap: 8 }}>
                     <input
@@ -762,26 +765,30 @@ export function AkunBackupPage({
                 <h2 style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>Preferensi Aplikasi</h2>
               </div>
 
-              <label className="row-between" style={{ padding: '10px 0', cursor: 'pointer', gap: 12, borderBottom: '1px solid var(--line)' }}>
+              <div className="row-between" style={{ padding: '10px 0', gap: 12, borderBottom: '1px solid var(--line)' }}>
                 <div>
                   <div style={{ fontWeight: 700, fontSize: 14 }}>Auto-Watermark Foto Lapangan</div>
                   <div className="field-hint">Menambahkan stempel Kode Petak dan HST otomatis di sudut bawah foto saat dokumentasi.</div>
                 </div>
-                <input
-                  type="checkbox"
-                  checked={Boolean(settings.autoWatermark)}
-                  onChange={(e) => void onUpdateSettings({ autoWatermark: e.target.checked })}
-                />
-              </label>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={Boolean(settings.autoWatermark)}
+                  className={`switch-pill ${settings.autoWatermark ? 'is-on' : 'is-off'}`}
+                  onClick={() => void onUpdateSettings({ autoWatermark: !settings.autoWatermark })}
+                >
+                  <span className="switch-pill__label">{settings.autoWatermark ? 'ON' : 'OFF'}</span>
+                  <span className="switch-pill__knob" />
+                </button>
+              </div>
 
-              <label
+              <div
                 className="row-between"
                 style={{
                   padding: '10px 0',
                   gap: 12,
                   borderBottom: '1px solid var(--line)',
                   opacity: Capacitor.isNativePlatform() ? 1 : 0.48,
-                  cursor: Capacitor.isNativePlatform() ? 'pointer' : 'not-allowed',
                 }}
               >
                 <div>
@@ -790,21 +797,27 @@ export function AkunBackupPage({
                   </div>
                   <div className="field-hint">Mengirim pengingat otomatis di HP setiap jam 07.00 pada hari jadwal pengamatan HST.</div>
                 </div>
-                <input
-                  type="checkbox"
+                <button
+                  type="button"
+                  role="switch"
                   disabled={!Capacitor.isNativePlatform()}
-                  checked={Capacitor.isNativePlatform() ? (settings.localNotificationsEnabled ?? true) : false}
-                  onChange={(e) => void onUpdateSettings({ localNotificationsEnabled: e.target.checked })}
-                />
-              </label>
+                  aria-checked={Capacitor.isNativePlatform() ? (settings.localNotificationsEnabled ?? true) : false}
+                  className={`switch-pill ${Capacitor.isNativePlatform() && (settings.localNotificationsEnabled ?? true) ? 'is-on' : 'is-off'}`}
+                  onClick={() => void onUpdateSettings({ localNotificationsEnabled: !(settings.localNotificationsEnabled ?? true) })}
+                >
+                  <span className="switch-pill__label">
+                    {Capacitor.isNativePlatform() && (settings.localNotificationsEnabled ?? true) ? 'ON' : 'OFF'}
+                  </span>
+                  <span className="switch-pill__knob" />
+                </button>
+              </div>
 
-              <label
+              <div
                 className="row-between"
                 style={{
                   padding: '10px 0',
                   gap: 12,
                   opacity: Capacitor.isNativePlatform() ? 1 : 0.48,
-                  cursor: Capacitor.isNativePlatform() ? 'pointer' : 'not-allowed',
                 }}
               >
                 <div>
@@ -813,13 +826,20 @@ export function AkunBackupPage({
                   </div>
                   <div className="field-hint">Memberikan getaran halus saat data berhasil disimpan agar input di bawah terik matahari lebih meyakinkan.</div>
                 </div>
-                <input
-                  type="checkbox"
+                <button
+                  type="button"
+                  role="switch"
                   disabled={!Capacitor.isNativePlatform()}
-                  checked={Capacitor.isNativePlatform() ? (settings.hapticEnabled ?? true) : false}
-                  onChange={(e) => void onUpdateSettings({ hapticEnabled: e.target.checked })}
-                />
-              </label>
+                  aria-checked={Capacitor.isNativePlatform() ? (settings.hapticEnabled ?? true) : false}
+                  className={`switch-pill ${Capacitor.isNativePlatform() && (settings.hapticEnabled ?? true) ? 'is-on' : 'is-off'}`}
+                  onClick={() => void onUpdateSettings({ hapticEnabled: !(settings.hapticEnabled ?? true) })}
+                >
+                  <span className="switch-pill__label">
+                    {Capacitor.isNativePlatform() && (settings.hapticEnabled ?? true) ? 'ON' : 'OFF'}
+                  </span>
+                  <span className="switch-pill__knob" />
+                </button>
+              </div>
             </div>
           )}
 

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Crown, GraduationCap, Lock, Printer, TrendingUp, X } from 'lucide-react';
 import type { AppSettings, ObservationEntry, ParameterDefinition, ResearchProject } from '../types/research';
 import { calculateAnovaForParameter } from '../services/anovaEngine';
@@ -181,7 +182,7 @@ export function StatistikSection({
           </div>
         </div>
 
-        {confirmAction && (
+        {confirmAction && createPortal(
           <div className="modal-backdrop" role="dialog" aria-modal="true">
             <div className="modal-sheet" style={{ maxWidth: 420 }}>
               <div className="section-header" style={{ marginBottom: 10 }}>
@@ -242,7 +243,8 @@ export function StatistikSection({
                 </div>
               </div>
             </div>
-          </div>
+          </div>,
+          document.body
         )}
       </>
     );

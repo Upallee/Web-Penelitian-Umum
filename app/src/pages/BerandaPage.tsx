@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ArrowRight, BookOpen, Calendar, Plus, Sprout, UserCircle2, Users, X } from 'lucide-react';
 import type {
   ObservationEntry,
@@ -397,7 +398,7 @@ export function BerandaPage({
       </div>
 
       {/* Kamus Notasi Modal */}
-      {kamusOpen && (
+      {kamusOpen && createPortal(
         <div className="modal-backdrop" role="dialog" aria-modal="true">
           <div className="modal-sheet">
             <div className="section-header" style={{ marginBottom: 12 }}>
@@ -425,11 +426,12 @@ export function BerandaPage({
               </>
             )}
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Surveyor Selector Modal */}
-      {surveyorModalOpen && (
+      {surveyorModalOpen && createPortal(
         <div className="modal-backdrop" role="dialog" aria-modal="true">
           <div className="modal-sheet">
             <div className="section-header" style={{ marginBottom: 12 }}>
@@ -475,11 +477,12 @@ export function BerandaPage({
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Quick Plot Action Modal */}
-      {selectedPlotModal && (
+      {selectedPlotModal && createPortal(
         <div className="modal-backdrop" role="dialog" aria-modal="true">
           <div className="modal-sheet">
             <div className="section-header" style={{ marginBottom: 10 }}>
@@ -515,7 +518,8 @@ export function BerandaPage({
               )}
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );
