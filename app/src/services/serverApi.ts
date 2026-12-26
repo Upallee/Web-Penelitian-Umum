@@ -428,6 +428,29 @@ export async function resetPasswordWithOtp(
   });
 }
 
+export async function setupGoogleCredentials(
+  serverUrl: string,
+  payload: {
+    email?: string;
+    name?: string;
+    username: string;
+    password: string;
+    googleAccessToken?: string | null;
+    refreshSessionToken?: string | null;
+    bearerToken?: string | null;
+  }
+): Promise<{ ok: boolean; token: string; user: UserSession['user'] }> {
+  const base = normalizeBaseUrl(serverUrl);
+  if (!base) throw new Error('URL server belum diatur.');
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (payload.bearerToken) headers.Authorization = `Bearer ${payload.bearerToken}`;
+  return fetchJson(`${base}/api/auth/setup-credentials`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(payload),
+  });
+}
+
 export async function fetchLicenseStatus(
   serverUrl: string,
   params: { email?: string; deviceId?: string }

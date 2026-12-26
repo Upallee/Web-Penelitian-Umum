@@ -50,6 +50,17 @@ export function ProjectWizardModal({ open, serverUrl, initialProject, onClose, o
   const [layoutMode, setLayoutMode] = useState<'auto' | 'manual'>('manual');
   const [pendingParams, setPendingParams] = useState<ParameterSchema[] | null>(null);
   const [saving, setSaving] = useState(false);
+  const [confirmCreateOpen, setConfirmCreateOpen] = useState(false);
+  const [countdown, setCountdown] = useState(4);
+
+  useEffect(() => {
+    if (!confirmCreateOpen) return;
+    setCountdown(4);
+    const timer = setInterval(() => {
+      setCountdown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [confirmCreateOpen]);
 
   useEffect(() => {
     if (!open) return;
@@ -233,8 +244,7 @@ export function ProjectWizardModal({ open, serverUrl, initialProject, onClose, o
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const executeSave = async () => {
     if (!name.trim()) return;
     setSaving(true);
     try {
@@ -279,10 +289,21 @@ export function ProjectWizardModal({ open, serverUrl, initialProject, onClose, o
           : undefined;
 
       await onSave(project, mappedParams);
+      setConfirmCreateOpen(false);
       onClose();
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) return;
+    if (!initialProject) {
+      setConfirmCreateOpen(true);
+      return;
+    }
+    await executeSave();
   };
 
   const totalPlots =
@@ -701,10 +722,71 @@ export function ProjectWizardModal({ open, serverUrl, initialProject, onClose, o
           </div>
 
           <button type="submit" className="btn btn--primary btn--full" disabled={saving}>
-            {saving ? 'Menyimpan...' : initialProject ? 'Simpan Perubahan Proyek' : 'Buat Penelitian'}
+            {saving ? 'Menyimpan...' : initialProject ? 'Simpan Perubahan Project' : 'Buat Project'}
           </button>
         </form>
       </div>
+
+      {confirmCreateOpen && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true" style={{ zIndex: 80 }}>
+          <div className="modal-sheet" style={{ maxWidth: 430 }}>
+            <div className="section-header" style={{ marginBottom: 10 }}>
+              <h3 style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>Periksa Ulang Rancangan Project</h3>
+              <button type="button" className="icon-btn" onClick={() => setConfirmCreateOpen(false)} aria-label="Tutup">
+                <X size={16} />
+              </button>
+            </div>
+            <div className="card" style={{ background: 'var(--surface-muted)', padding: 12, marginBottom: 12 }}>
+              <div style={{ fontWeight: 800, fontSize: 15 }}>{name.trim()}</div>
+              <div className="field-hint mono" style={{ marginTop: 3 }}>
+                {commodity || 'Umum'} • {designType} • {replications} ulangan • {samplesPerPlot} sampel/petak
+              </div>
+            </div>
+            <p className="field-hint" style={{ marginTop: 0, marginBottom: 14, lineHeight: 1.55 }}>
+              Pastikan rancangan, faktor, jumlah ulangan, jumlah sampel, dan denah sudah benar. <strong>Setelah disimpan, rancangan Project tidak dapat diubah kembali</strong> untuk menjaga konsistensi data tim.
+            </p>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true">
+                  <circle cx="22" cy="22" r="18" fill="none" stroke="var(--border)" strokeWidth="3.5" />
+                  <circle
+                    cx="22"
+                    cy="22"
+                    r="18"
+                    fill="none"
+                    stroke="var(--leaf)"
+                    strokeWidth="3.5"
+                    strokeDasharray={2 * Math.PI * 18}
+                    strokeDashoffset={2 * Math.PI * 18 * (countdown / 4)}
+                    strokeLinecap="round"
+                    transform="rotate(-90 22 22)"
+                    style={{ transition: 'stroke-dashoffset 0.9s linear' }}
+                  />
+                  <text x="22" y="26" textAnchor="middle" fontSize="13" fontWeight="800" fill="var(--ink)">
+                    {countdown > 0 ? countdown : '✓'}
+                  </text>
+                </svg>
+                <span className="field-hint">
+                  {countdown > 0 ? `Cek ulang (${countdown} dtk)...` : 'Siap disimpan'}
+                </span>
+              </div>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button type="button" className="btn btn--secondary btn--sm" onClick={() => setConfirmCreateOpen(false)}>
+                  Cek Lagi
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--primary btn--sm"
+                  disabled={countdown > 0 || saving}
+                  onClick={() => void executeSave()}
+                >
+                  {saving ? 'Menyimpan...' : countdown > 0 ? `OK (${countdown})` : 'OK, Simpan Project'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

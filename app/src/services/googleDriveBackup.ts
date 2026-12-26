@@ -479,6 +479,7 @@ export function consumeGoogleOAuthRedirectFromUrl(): {
 export async function fetchGoogleUserProfile(accessToken: string): Promise<{
   name: string;
   email: string;
+  avatarUrl?: string;
 }> {
   const res = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
     headers: { Authorization: `Bearer ${accessToken}` },
@@ -486,16 +487,17 @@ export async function fetchGoogleUserProfile(accessToken: string): Promise<{
   if (!res.ok) {
     return { name: 'Pengguna Google', email: '' };
   }
-  const data = (await res.json()) as { name?: string; email?: string };
+  const data = (await res.json()) as { name?: string; email?: string; picture?: string };
   return {
     name: data.name || data.email || 'Pengguna Google',
     email: data.email || '',
+    avatarUrl: data.picture || undefined,
   };
 }
 
 export async function completeGoogleLoginWithToken(accessToken: string): Promise<{
   accessToken: string;
-  profile: { name: string; email: string };
+  profile: { name: string; email: string; avatarUrl?: string };
   restored: { found: boolean; projects: number; parameters: number; entries: number };
 }> {
   const profile = await fetchGoogleUserProfile(accessToken);
@@ -521,7 +523,7 @@ export async function signInWithGoogleAndCollectSave(
   serverUrl?: string
 ): Promise<{
   accessToken: string;
-  profile: { name: string; email: string };
+  profile: { name: string; email: string; avatarUrl?: string };
   restored: { found: boolean; projects: number; parameters: number; entries: number };
 }> {
   const accessToken = await requestGoogleDriveToken(clientId, {

@@ -120,6 +120,7 @@ function AppContent() {
   const [akunCategory, setAkunCategory] = useState<SettingCategory | null>(null);
   const [exitConfirmOpen, setExitConfirmOpen] = useState(false);
   const [exitingWithBackup, setExitingWithBackup] = useState(false);
+  const [handoffLoading, setHandoffLoading] = useState(false);
   const [syncSnapshot, setSyncSnapshot] = useState<AutoSyncSnapshot>(() => autoSyncService.getSnapshot());
   const swUpdateRef = useRef<((reloadPage?: boolean) => Promise<void>) | undefined>(undefined);
 
@@ -205,6 +206,9 @@ function AppContent() {
       if (redirectResult.error) {
         showToast(`Login Google gagal: ${redirectResult.error}`, 'error');
       } else if (redirectResult.code || redirectResult.accessToken) {
+        setHandoffLoading(true);
+        setAkunCategory(null);
+        setTab('beranda');
         try {
           let token = redirectResult.accessToken;
           if (!token && redirectResult.code) {
@@ -223,14 +227,14 @@ function AppContent() {
               const stats = await restoreBackupBundle(bundle, 'merge');
               autoSyncService.clearDriveReauth();
               await loadAll();
-              showToast(`Dipulihkan: ${stats.projects} proyek, ${stats.entries} entri.`, 'success');
+              showToast(`Dipulihkan: ${stats.projects} Project, ${stats.entries} entri.`, 'success');
             } else {
               const res = await completeGoogleLoginWithToken(token);
               await persistGoogleSessionAndTelemetry(serverBase, res.profile, true);
               await autoSyncService.syncAllUserProjects(serverBase, { googleAccessToken: token }).catch(() => undefined);
               await loadAll();
               if (res.restored.found) {
-                showToast(`Login Google berhasil! ${res.restored.projects} proyek & ${res.restored.entries} entri dipulihkan.`, 'success');
+                showToast(`Login Google berhasil! ${res.restored.projects} Project & ${res.restored.entries} entri dipulihkan.`, 'success');
               } else {
                 showToast(`Masuk sebagai ${res.profile.name} berhasil!`, 'success');
               }
@@ -238,6 +242,8 @@ function AppContent() {
           }
         } catch (err) {
           showToast(err instanceof Error ? err.message : 'Gagal memproses data Google Drive.', 'error');
+        } finally {
+          setHandoffLoading(false);
         }
       } else if (cfg.session?.token || cfg.localProfile?.authProvider === 'google') {
         // Silent cross-device cloud sync on startup
@@ -696,15 +702,22 @@ function AppContent() {
           onGoogleLogin={async (clientId) => {
             const serverBase = settings.serverUrl || SYSTEM_CONFIG.serverUrl;
             const res = await signInWithGoogleAndCollectSave(clientId, serverBase);
-            await persistGoogleSessionAndTelemetry(serverBase, res.profile, true);
-            await autoSyncService
-              .syncAllUserProjects(serverBase, { googleAccessToken: res.accessToken })
-              .catch(() => undefined);
-            await loadAll();
-            if (res.restored.found) {
-              showToast(`Login Google berhasil! ${res.restored.projects} proyek & ${res.restored.entries} entri dipulihkan.`, 'success');
-            } else {
-              showToast(`Login sebagai ${res.profile.name} berhasil!`, 'success');
+            setHandoffLoading(true);
+            setAkunCategory(null);
+            setTab('beranda');
+            try {
+              await persistGoogleSessionAndTelemetry(serverBase, res.profile, true);
+              await autoSyncService
+                .syncAllUserProjects(serverBase, { googleAccessToken: res.accessToken })
+                .catch(() => undefined);
+              await loadAll();
+              if (res.restored.found) {
+                showToast(`Login Google berhasil! ${res.restored.projects} Project & ${res.restored.entries} entri dipulihkan.`, 'success');
+              } else {
+                showToast(`Login sebagai ${res.profile.name} berhasil!`, 'success');
+              }
+            } finally {
+              setHandoffLoading(false);
             }
           }}
           onJoinResearch={async (code, memberName) => {
@@ -751,7 +764,7 @@ function AppContent() {
     'Lokal';
 
   return (
-    <div className="app-shell">
+    <div className="app-shell shared-handoff-enter">
       <header className="top-bar">
         <div
           className="brand-cluster"
@@ -799,6 +812,13 @@ function AppContent() {
       </header>
 
       <main>
+        {handoffLoading ? (
+          <div className="page-container">
+            <div className="skeleton-card" style={{ height: 158 }} />
+            <div className="skeleton-card" style={{ height: 96 }} />
+            <div className="skeleton-card" style={{ height: 140 }} />
+          </div>
+        ) : (
         <Suspense fallback={<div className="page-container"><div className="card">Memuat...</div></div>}>
           {activeParam && activeProject ? (
             <FieldObservationView
@@ -936,6 +956,7 @@ function AppContent() {
             />
           )}
         </Suspense>
+        )}
       </main>
 
       <div className="dock-wrapper">

@@ -333,6 +333,85 @@ export async function createApp({ dbUrl, authToken } = {}) {
     return res.json({ ok: true, message: 'Password berhasil direset. Silakan login kembali.' });
   });
 
+  app.post('/api/auth/setup-credentials', authLimiter, async (req, res) => {
+    const {
+      email,
+      name,
+      username,
+      password,
+      googleAccessToken,
+      refreshSessionToken,
+    } = req.body || {};
+
+    let verifiedEmail = '';
+    const bearer = await verifyBearerWithDb(db, req);
+    if (bearer?.email) {
+      verifiedEmail = String(bearer.email).trim().toLowerCase();
+    } else if (refreshSessionToken) {
+      const parsed = verifyToken(String(refreshSessionToken));
+      if (parsed?.type === 'google_refresh' && parsed.email) {
+        verifiedEmail = String(parsed.email).trim().toLowerCase();
+      }
+    } else if (googleAccessToken) {
+      const infoRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+        headers: { Authorization: `Bearer ${googleAccessToken}` },
+      }).catch(() => null);
+      if (infoRes?.ok) {
+        const info = await infoRes.json().catch(() => null);
+        if (info?.email) verifiedEmail = String(info.email).trim().toLowerCase();
+      }
+    }
+
+    const targetEmail = verifiedEmail || String(email || '').trim().toLowerCase();
+    if (!targetEmail || (!verifiedEmail && !bearer)) {
+      return res.status(401).json({ error: 'Sesi Google tidak valid atau kedaluwarsa. Silakan login Google ulang.' });
+    }
+
+    const cleanUsername = String(username || '').trim();
+    const cleanName = String(name || '').trim();
+    const cleanPassword = String(password || '');
+    if (!cleanUsername || !/^[a-zA-Z0-9_.-]{3,30}$/.test(cleanUsername)) {
+      return res.status(400).json({ error: 'Username harus 3–30 karakter (huruf, angka, titik, underscore, atau strip).' });
+    }
+    if (cleanPassword.length < 6) {
+      return res.status(400).json({ error: 'Password minimal 6 karakter.' });
+    }
+
+    const existing = await db.get('SELECT * FROM users WHERE LOWER(email) = ?', [targetEmail]);
+    if (!existing) {
+      return res.status(404).json({ error: 'Akun belum terdaftar di server. Coba sinkronkan ulang.' });
+    }
+
+    const usernameOwner = await db.get(
+      'SELECT id FROM users WHERE LOWER(username) = ? AND id != ?',
+      [cleanUsername.toLowerCase(), existing.id]
+    );
+    if (usernameOwner) {
+      return res.status(409).json({ error: 'Username sudah dipakai akun lain. Pilih username berbeda.' });
+    }
+
+    const nextName = cleanName || existing.name;
+    const nextHash = hashPassword(cleanPassword);
+    await db.run(
+      'UPDATE users SET name = ?, username = ?, password_hash = ?, token_version = COALESCE(token_version, 1) + 1 WHERE id = ?',
+      [nextName, cleanUsername, nextHash, existing.id]
+    );
+    const updated = await db.get(
+      'SELECT id, email, username, name, institution, role, token_version FROM users WHERE id = ?',
+      [existing.id]
+    );
+    const user = {
+      id: updated.id,
+      email: updated.email,
+      username: updated.username || undefined,
+      name: updated.name,
+      institution: updated.institution,
+      role: updated.role,
+    };
+    const token = signToken({ ...user, tv: Number(updated.token_version || 1) });
+    return res.json({ ok: true, token, user });
+  });
+
   // Auto-telemetry for Local Profile & Google Sign-In users (protected against overwriting server accounts)
   app.post('/api/auth/identify', authLimiter, async (req, res) => {
     const {

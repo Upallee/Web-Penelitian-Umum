@@ -103,6 +103,22 @@ export function OpeningScreen({
     );
   }
 
+  const toFriendlyAuthError = (raw: unknown, fallback: string): string => {
+    const msg = raw instanceof Error ? raw.message : String(raw || '');
+    const low = msg.toLowerCase();
+    if (!msg) return fallback;
+    if (low.includes('failed to fetch') || low.includes('network') || low.includes('load failed')) {
+      return 'Koneksi ke server terputus. Pastikan internet Anda aktif lalu coba lagi ya.';
+    }
+    if (low.includes('password') && (low.includes('salah') || low.includes('invalid') || low.includes('401'))) {
+      return 'Ups, username/email atau password kurang tepat. Coba periksa kembali atau gunakan "Lupa Password?".';
+    }
+    if (low.includes('belum diatur') || low.includes('server')) {
+      return 'Server belum terhubung. Coba periksa koneksi internet atau coba beberapa saat lagi.';
+    }
+    return msg;
+  };
+
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!identifier.trim() || !loginPassword) return;
@@ -111,7 +127,7 @@ export function OpeningScreen({
     try {
       await onLoginAccount(identifier.trim(), loginPassword);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Gagal login. Periksa username/email dan password.');
+      setErrorMsg(toFriendlyAuthError(err, 'Ups, username/email atau password kurang tepat.'));
     } finally {
       setBusy(false);
     }
@@ -210,7 +226,7 @@ export function OpeningScreen({
 
   return (
     <div className="opening-screen">
-      <div className="opening-card">
+      <div className="opening-card opening-card--glow">
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
           <BrandMark size={46} iconSize={24} radius={14} />
           <div>
@@ -223,7 +239,14 @@ export function OpeningScreen({
           </div>
         </div>
 
-        <div className="segmented segmented--3" style={{ marginBottom: 16 }}>
+        <div className="segmented segmented--3 segmented--morph" style={{ marginBottom: 16 }}>
+          <span
+            className="segmented__thumb"
+            aria-hidden="true"
+            style={{
+              transform: `translateX(${mode === 'login' ? '0%' : mode === 'signup' ? '100%' : '200%'})`,
+            }}
+          />
           <button
             type="button"
             className={`segmented__btn ${mode === 'login' ? 'active' : ''}`}
@@ -257,13 +280,28 @@ export function OpeningScreen({
         </div>
 
         {errorMsg && (
-          <div className="danger-banner" style={{ marginBottom: 12 }}>
-            <span>{errorMsg}</span>
+          <div className="danger-banner" style={{ marginBottom: 12, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 6 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <ShieldAlert size={16} style={{ flexShrink: 0 }} />
+              <span>{errorMsg}</span>
+            </div>
+            {mode === 'login' && errorMsg.toLowerCase().includes('password') && !forgotOpen && (
+              <button
+                type="button"
+                onClick={() => {
+                  setForgotOpen(true);
+                  setForgotMsg('');
+                }}
+                style={{ background: 'none', border: 'none', padding: 0, color: 'inherit', fontWeight: 800, fontSize: 12, textDecoration: 'underline', cursor: 'pointer' }}
+              >
+                Reset password via Email OTP →
+              </button>
+            )}
           </div>
         )}
 
         {mode === 'login' && (
-          <div>
+          <div key="panel-login" className="opening-panel-morph">
             <form onSubmit={handleLoginSubmit}>
               <div className="field-group">
                 <label className="field-label">Username atau Email *</label>
@@ -430,7 +468,7 @@ export function OpeningScreen({
         )}
 
         {mode === 'signup' && (
-          <div>
+          <div key="panel-signup" className="opening-panel-morph">
             <form onSubmit={handleSignupSubmit}>
               <div className="field-group">
                 <label className="field-label">Nama Lengkap *</label>
@@ -549,7 +587,7 @@ export function OpeningScreen({
         )}
 
         {mode === 'join' && (
-          <form onSubmit={handleJoinSubmit}>
+          <form key="panel-join" className="opening-panel-morph" onSubmit={handleJoinSubmit}>
             <p className="field-hint" style={{ marginTop: 0, marginBottom: 12 }}>
               Diminta rekan membantu pengamatan? Masukkan kode penelitian dari rekan Anda lalu isi nama Anda.
             </p>

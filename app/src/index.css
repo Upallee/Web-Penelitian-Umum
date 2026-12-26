@@ -1056,3 +1056,91 @@ button, input, select, textarea {
 .switch-pill.is-on .switch-pill__knob {
   transform: translateX(0);
 }
+
+/* Rotating Gradient Border & Morph Tabs for OpeningScreen */
+@property --glow-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes spinGlowBorder {
+  to { --glow-angle: 360deg; }
+}
+
+.opening-card--glow {
+  position: relative;
+  border: 2px solid transparent;
+  background:
+    linear-gradient(var(--surface), var(--surface)) padding-box,
+    conic-gradient(from var(--glow-angle), #173B32, #D8C28A, #5FD39D, #173B32) border-box;
+  animation: fadeUpSpring 0.36s var(--spring) both, spinGlowBorder 5s linear infinite;
+}
+
+.segmented--morph {
+  position: relative;
+}
+.segmented__thumb {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  bottom: 4px;
+  width: calc((100% - 8px) / 3);
+  border-radius: 9px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.32s var(--spring);
+  pointer-events: none;
+  z-index: 0;
+}
+.segmented--morph .segmented__btn {
+  position: relative;
+  z-index: 1;
+}
+.segmented--morph .segmented__btn.active {
+  background: transparent;
+  box-shadow: none;
+}
+
+@keyframes morphPanelIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.opening-panel-morph {
+  animation: morphPanelIn 0.26s var(--spring) both;
+}
+
+/* Shared-element style handoff & skeleton shimmer */
+@keyframes sharedHandoffIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.shared-handoff-enter {
+  animation: sharedHandoffIn 0.38s var(--spring) both;
+}
+
+@keyframes skeletonPulse {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 0.92; }
+}
+
+.skeleton-card {
+  border-radius: var(--radius-lg);
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  margin-bottom: 12px;
+  animation: skeletonPulse 1.2s ease-in-out infinite;
+}

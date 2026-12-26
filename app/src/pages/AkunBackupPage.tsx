@@ -28,6 +28,7 @@ import {
   identifyUserTelemetry,
   logoutAccount,
   redeemLicenseCode,
+  setupGoogleCredentials,
   updateServerProfile,
 } from '../services/serverApi';
 import { SYSTEM_CONFIG } from '../services/appConfig';
@@ -37,6 +38,8 @@ import {
   clearCachedGoogleToken,
   downloadBackupFromGoogleDrive,
   exportLocalBackupFile,
+  getCachedGoogleToken,
+  getRefreshSessionToken,
   OAUTH_REDIRECT_STARTED,
   requestGoogleDriveToken,
   restoreBackupBundle,
@@ -94,6 +97,11 @@ export function AkunBackupPage({
 }: Props) {
   const { showToast } = useToast();
   const [redeemInput, setRedeemInput] = useState('');
+  const [showCodeInput, setShowCodeInput] = useState(false);
+  const [credOpen, setCredOpen] = useState(false);
+  const [credName, setCredName] = useState(settings.localProfile?.name || '');
+  const [credUsername, setCredUsername] = useState(settings.localProfile?.username || '');
+  const [credPassword, setCredPassword] = useState('');
   const [localNameInput, setLocalNameInput] = useState(settings.localProfile?.name || '');
   const [localInstInput, setLocalInstInput] = useState(settings.localProfile?.institution || '');
 
@@ -433,6 +441,81 @@ export function AkunBackupPage({
                         <Trash2 size={13} /> Hapus Foto Profil (Pakai Inisial)
                       </button>
                     )}
+                    <div style={{ marginTop: 10 }}>
+                      <button
+                        type="button"
+                        className="btn btn--secondary btn--sm"
+                        onClick={() => setCredOpen((v) => !v)}
+                      >
+                        <KeyRound size={13} /> {credOpen ? 'Tutup Pengaturan Login Manual' : 'Atur Username & Password Login'}
+                      </button>
+                    </div>
+                    {credOpen && (
+                      <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--line)' }}>
+                        <div className="field-hint" style={{ marginBottom: 8 }}>
+                          Tambahkan username &amp; password agar Anda juga bisa login manual tanpa Google.
+                        </div>
+                        <div className="grid-2" style={{ marginBottom: 8 }}>
+                          <input
+                            className="input"
+                            placeholder="Nama Lengkap"
+                            value={credName}
+                            onChange={(e) => setCredName(e.target.value)}
+                          />
+                          <input
+                            className="input mono"
+                            placeholder="Username (cth. hafiz_agro)"
+                            value={credUsername}
+                            onChange={(e) => setCredUsername(e.target.value.replace(/\s+/g, ''))}
+                          />
+                        </div>
+                        <div style={{ display: 'flex', gap: 8 }}>
+                          <input
+                            type="password"
+                            className="input"
+                            placeholder="Password baru (min. 6 karakter)"
+                            value={credPassword}
+                            onChange={(e) => setCredPassword(e.target.value)}
+                          />
+                          <button
+                            type="button"
+                            className="btn btn--primary btn--sm"
+                            disabled={busy || !credUsername.trim() || credPassword.length < 6}
+                            onClick={async () => {
+                              setBusy(true);
+                              try {
+                                const res = await setupGoogleCredentials(effectiveServerUrl, {
+                                  email: settings.localProfile?.email,
+                                  name: credName.trim() || settings.localProfile?.name,
+                                  username: credUsername.trim(),
+                                  password: credPassword,
+                                  googleAccessToken: getCachedGoogleToken(),
+                                  refreshSessionToken: getRefreshSessionToken(),
+                                  bearerToken: settings.session?.token,
+                                });
+                                await onUpdateSettings({
+                                  session: { token: res.token, user: res.user },
+                                  localProfile: {
+                                    ...settings.localProfile!,
+                                    name: res.user.name,
+                                    username: res.user.username,
+                                  },
+                                });
+                                setCredPassword('');
+                                setCredOpen(false);
+                                showToast('Username & password berhasil disimpan! Anda kini bisa login manual.', 'success');
+                              } catch (err) {
+                                showToast(err instanceof Error ? err.message : 'Gagal menyimpan kredensial.', 'error');
+                              } finally {
+                                setBusy(false);
+                              }
+                            }}
+                          >
+                            Simpan
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 ) : isAccountLoggedIn && settings.localProfile ? (
                   <>
@@ -581,51 +664,10 @@ export function AkunBackupPage({
                 </div>
 
                 <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700, fontSize: 13.5, marginBottom: 4 }}>
-                    <Crown size={15} color="var(--gold)" /> Aktivasi Kode Lisensi Pro
-                  </div>
-                  <div className="field-hint" style={{ marginBottom: 8 }}>
-                    Jika email pembelian sama dengan akun Anda, Pro aktif otomatis saat online. Kotak di bawah untuk input kode cadangan / promo.
-                  </div>
-                  <div style={{ display: 'flex', gap: 8 }}>
-                    <input
-                      className="input mono"
-                      placeholder="Masukkan kode AGRO-XXXX"
-                      value={redeemInput}
-                      onChange={(e) => setRedeemInput(e.target.value.toUpperCase())}
-                    />
-                    <button
-                      type="button"
-                      className="btn btn--primary btn--sm"
-                      disabled={busy || !redeemInput.trim()}
-                      onClick={async () => {
-                        setBusy(true);
-                        try {
-                          const res = await redeemLicenseCode(effectiveServerUrl, {
-                            code: redeemInput.trim(),
-                            email: settings.localProfile?.email || settings.session?.user?.email,
-                          });
-                          await onUpdateSettings({
-                            proLicenseToken: res.licenseToken,
-                            proLicenseMeta: res.license,
-                          });
-                          setRedeemInput('');
-                          showToast('Lisensi AgroNote Pro berhasil diaktifkan!', 'success');
-                        } catch (err) {
-                          showToast(err instanceof Error ? err.message : 'Gagal aktivasi kode.', 'error');
-                        } finally {
-                          setBusy(false);
-                        }
-                      }}
-                    >
-                      <KeyRound size={14} /> Aktifkan
-                    </button>
-                  </div>
                   {settings.remoteClaimAvailable && !settings.proLicenseMeta?.isPro ? (
                     <button
                       type="button"
                       className="btn btn--primary btn--sm btn--full"
-                      style={{ marginTop: 8 }}
                       disabled={busy}
                       onClick={async () => {
                         const userEmail = settings.localProfile?.email || settings.session?.user?.email || '';
@@ -663,11 +705,73 @@ export function AkunBackupPage({
                       target="_blank"
                       rel="noopener noreferrer"
                       className="btn btn--primary btn--sm btn--full"
-                      style={{ marginTop: 8, textDecoration: 'none' }}
+                      style={{ textDecoration: 'none' }}
                     >
                       <Crown size={14} /> Buy Pro <ExternalLink size={13} />
                     </a>
                   ) : null}
+
+                  <div style={{ textAlign: 'center', marginTop: 10 }}>
+                    <button
+                      type="button"
+                      onClick={() => setShowCodeInput((v) => !v)}
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        padding: 0,
+                        fontSize: 12.5,
+                        color: 'var(--leaf)',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        textDecoration: 'underline',
+                      }}
+                    >
+                      {showCodeInput ? 'Tutup input kode lisensi' : 'Belum aktif otomatis atau punya kode lisensi? Klik di sini'}
+                    </button>
+                  </div>
+
+                  {showCodeInput && (
+                    <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--line)' }}>
+                      <div className="field-hint" style={{ marginBottom: 8 }}>
+                        Jika email pembelian sama dengan akun Anda, Pro aktif otomatis saat online. Gunakan kolom ini hanya untuk kode cadangan / promo.
+                      </div>
+                      <div style={{ display: 'flex', gap: 8 }}>
+                        <input
+                          className="input mono"
+                          placeholder="Masukkan kode AGRO-XXXX"
+                          value={redeemInput}
+                          onChange={(e) => setRedeemInput(e.target.value.toUpperCase())}
+                        />
+                        <button
+                          type="button"
+                          className="btn btn--primary btn--sm"
+                          disabled={busy || !redeemInput.trim()}
+                          onClick={async () => {
+                            setBusy(true);
+                            try {
+                              const res = await redeemLicenseCode(effectiveServerUrl, {
+                                code: redeemInput.trim(),
+                                email: settings.localProfile?.email || settings.session?.user?.email,
+                              });
+                              await onUpdateSettings({
+                                proLicenseToken: res.licenseToken,
+                                proLicenseMeta: res.license,
+                              });
+                              setRedeemInput('');
+                              setShowCodeInput(false);
+                              showToast('Lisensi AgroNote Pro berhasil diaktifkan!', 'success');
+                            } catch (err) {
+                              showToast(err instanceof Error ? err.message : 'Gagal aktivasi kode.', 'error');
+                            } finally {
+                              setBusy(false);
+                            }
+                          }}
+                        >
+                          <KeyRound size={14} /> Aktifkan
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
             </>
