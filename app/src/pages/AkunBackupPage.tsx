@@ -4,22 +4,32 @@ import {
   ArrowLeft,
   ChevronRight,
   CloudUpload,
+  Copy,
+  Crown,
   Download,
   ExternalLink,
   Globe,
   Heart,
   Info,
+  KeyRound,
   LogOut,
   MessageSquarePlus,
   Pencil,
   RefreshCw,
+  SlidersHorizontal,
   Trash2,
   Upload,
   UserCheck,
   Users,
 } from 'lucide-react';
 import type { AppSettings, ResearchProject } from '../types/research';
-import { identifyUserTelemetry, logoutAccount } from '../services/serverApi';
+import {
+  claimFreePro,
+  identifyUserTelemetry,
+  logoutAccount,
+  redeemLicenseCode,
+  updateServerProfile,
+} from '../services/serverApi';
 import { SYSTEM_CONFIG } from '../services/appConfig';
 import { persistGoogleSessionAndTelemetry } from '../services/authSessionHelper';
 import { autoSyncService, type AutoSyncSnapshot } from '../services/autoSyncService';
@@ -45,7 +55,7 @@ import {
 import { useToast } from '../components/Toast';
 import { ConfirmModal } from '../components/ConfirmModal';
 
-export type SettingCategory = 'akun_data' | 'tim' | 'tentang';
+export type SettingCategory = 'akun_data' | 'tim' | 'preferensi' | 'tentang';
 
 interface Props {
   settings: AppSettings;
@@ -55,6 +65,7 @@ interface Props {
   onChangeCategory: (cat: SettingCategory | null) => void;
   onUpdateSettings: (patch: Partial<AppSettings>) => Promise<void>;
   onEditProject: (project: ResearchProject) => void;
+  onDuplicateProject: (projectId: string) => Promise<void>;
   onDeleteProject: (projectId: string) => Promise<void>;
   onRestoreDone: () => Promise<void>;
   onOpenTeamCollab: () => void;
@@ -75,12 +86,14 @@ export function AkunBackupPage({
   onChangeCategory,
   onUpdateSettings,
   onEditProject,
+  onDuplicateProject,
   onDeleteProject,
   onRestoreDone,
   onOpenTeamCollab,
   onNotifyUpdateAvailable,
 }: Props) {
   const { showToast } = useToast();
+  const [redeemInput, setRedeemInput] = useState('');
   const [localNameInput, setLocalNameInput] = useState(settings.localProfile?.name || '');
   const [localInstInput, setLocalInstInput] = useState(settings.localProfile?.institution || '');
 
@@ -267,8 +280,9 @@ export function AkunBackupPage({
   };
 
   const categoryTitles: Record<SettingCategory, string> = {
-    akun_data: 'Akun, Backup & Proyek',
-    tim: 'Kolaborasi Tim',
+    akun_data: 'Profile & Backup',
+    tim: 'Penelitian & Kolaborasi Tim',
+    preferensi: 'Preferensi',
     tentang: 'Tentang Aplikasi',
   };
 
@@ -287,7 +301,16 @@ export function AkunBackupPage({
               gap: 13,
             }}
           >
-            <div className="avatar-lg">{getInitials(displayName)}</div>
+            {settings.localProfile?.avatarUrl && !settings.localProfile?.hideAvatar ? (
+              <img
+                src={settings.localProfile.avatarUrl}
+                alt={displayName}
+                className="avatar-lg"
+                style={{ objectFit: 'cover' }}
+              />
+            ) : (
+              <div className="avatar-lg">{getInitials(displayName)}</div>
+            )}
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontWeight: 800, fontSize: 15.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 {displayName}
@@ -311,8 +334,8 @@ export function AkunBackupPage({
                 <UserCheck size={20} />
               </div>
               <div>
-                <div style={{ fontWeight: 800, fontSize: 14.5 }}>Akun, Backup &amp; Proyek</div>
-                <div className="field-hint">Profil peneliti, Google Drive, backup JSON, &amp; kelola {projects.length} proyek</div>
+                <div style={{ fontWeight: 800, fontSize: 14.5 }}>Profile &amp; Backup</div>
+                <div className="field-hint">Profil peneliti, Google Drive, backup JSON, &amp; lisensi Pro</div>
               </div>
             </div>
             <ChevronRight size={17} color="var(--ink-soft)" />
@@ -324,8 +347,21 @@ export function AkunBackupPage({
                 <Users size={20} />
               </div>
               <div>
-                <div style={{ fontWeight: 800, fontSize: 14.5 }}>Kolaborasi Tim</div>
-                <div className="field-hint">Kode tim &amp; sinkronisasi offline/online</div>
+                <div style={{ fontWeight: 800, fontSize: 14.5 }}>Penelitian &amp; Kolaborasi Tim</div>
+                <div className="field-hint">Kelola {projects.length} Project penelitian, kode tim per Project &amp; sinkronisasi</div>
+              </div>
+            </div>
+            <ChevronRight size={17} color="var(--ink-soft)" />
+          </button>
+
+          <button type="button" className="cat-row" onClick={() => onChangeCategory('preferensi')}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <div className="cat-icon" style={{ background: 'var(--leaf-soft)', color: 'var(--leaf)' }}>
+                <SlidersHorizontal size={20} />
+              </div>
+              <div>
+                <div style={{ fontWeight: 800, fontSize: 14.5 }}>Preferensi</div>
+                <div className="field-hint">Auto-watermark foto, notifikasi HST &amp; haptic feedback</div>
               </div>
             </div>
             <ChevronRight size={17} color="var(--ink-soft)" />
@@ -380,6 +416,23 @@ export function AkunBackupPage({
                         <LogOut size={14} /> Keluar
                       </button>
                     </div>
+                    {settings.localProfile.avatarUrl && !settings.localProfile.hideAvatar && (
+                      <button
+                        type="button"
+                        className="btn btn--soft btn--sm"
+                        style={{ marginTop: 10 }}
+                        onClick={async () => {
+                          const nextProfile = { ...settings.localProfile!, hideAvatar: true };
+                          await onUpdateSettings({ localProfile: nextProfile });
+                          if (settings.session?.token) {
+                            updateServerProfile(effectiveServerUrl, settings.session.token, { hideAvatar: true }).catch(() => { });
+                          }
+                          showToast('Foto profil dihapus, diganti avatar inisial.', 'info');
+                        }}
+                      >
+                        <Trash2 size={13} /> Hapus Foto Profil (Pakai Inisial)
+                      </button>
+                    )}
                   </div>
                 ) : isAccountLoggedIn && settings.localProfile ? (
                   <>
@@ -518,13 +571,129 @@ export function AkunBackupPage({
                 </div>
               </div>
 
-              {/* Kelola Daftar Proyek */}
+              {/* Status Pro */}
+              <div className="card">
+                <div className="section-header" style={{ marginBottom: 8 }}>
+                  <h2 style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>Lisensi Pro</h2>
+                  <span className={`badge ${settings.proLicenseMeta?.isPro ? 'badge--leaf' : 'badge--gold'}`}>
+                    {settings.proLicenseMeta?.isPro ? 'PRO AKTIF' : 'GRATIS'}
+                  </span>
+                </div>
+
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700, fontSize: 13.5, marginBottom: 6 }}>
+                    <Crown size={15} color="var(--gold)" /> Aktivasi Kode Pro (Mayar / Lynk.id)
+                  </div>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <input
+                      className="input mono"
+                      placeholder="Masukkan kode AGRO-XXXX"
+                      value={redeemInput}
+                      onChange={(e) => setRedeemInput(e.target.value.toUpperCase())}
+                    />
+                    <button
+                      type="button"
+                      className="btn btn--primary btn--sm"
+                      disabled={busy || !redeemInput.trim()}
+                      onClick={async () => {
+                        setBusy(true);
+                        try {
+                          const res = await redeemLicenseCode(effectiveServerUrl, {
+                            code: redeemInput.trim(),
+                            email: settings.localProfile?.email || settings.session?.user?.email,
+                          });
+                          await onUpdateSettings({
+                            proLicenseToken: res.licenseToken,
+                            proLicenseMeta: res.license,
+                          });
+                          setRedeemInput('');
+                          showToast('Lisensi AgroNote Pro berhasil diaktifkan!', 'success');
+                        } catch (err) {
+                          showToast(err instanceof Error ? err.message : 'Gagal aktivasi kode.', 'error');
+                        } finally {
+                          setBusy(false);
+                        }
+                      }}
+                    >
+                      <KeyRound size={14} /> Aktifkan
+                    </button>
+                  </div>
+                  {settings.remoteClaimAvailable && !settings.proLicenseMeta?.isPro ? (
+                    <button
+                      type="button"
+                      className="btn btn--primary btn--sm btn--full"
+                      style={{ marginTop: 8 }}
+                      disabled={busy}
+                      onClick={async () => {
+                        const userEmail = settings.localProfile?.email || settings.session?.user?.email || '';
+                        if (!userEmail) {
+                          showToast('Silakan masuk dengan Google atau akun terdaftar terlebih dahulu.', 'warning');
+                          return;
+                        }
+                        setBusy(true);
+                        try {
+                          const res = await claimFreePro(effectiveServerUrl, {
+                            email: userEmail,
+                          });
+                          await onUpdateSettings({
+                            proLicenseToken: res.licenseToken,
+                            proLicenseMeta: res.license,
+                            remoteClaimAvailable: false,
+                          });
+                          showToast('Claim Pro berhasil! Buka Rekap di Project yang ingin Anda aktifkan.', 'success');
+                        } catch (err) {
+                          const msg = err instanceof Error ? err.message : 'Gagal klaim Pro.';
+                          if (msg.toLowerCase().includes('habis')) {
+                            await onUpdateSettings({ remoteClaimAvailable: false });
+                          }
+                          showToast(msg, 'error');
+                        } finally {
+                          setBusy(false);
+                        }
+                      }}
+                    >
+                      <Crown size={14} /> Claim Pro
+                    </button>
+                  ) : (settings.remoteMayarUrl || SYSTEM_CONFIG.mayarCheckoutUrl) ? (
+                    <a
+                      href={settings.remoteMayarUrl || SYSTEM_CONFIG.mayarCheckoutUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn btn--primary btn--sm btn--full"
+                      style={{ marginTop: 8, textDecoration: 'none' }}
+                    >
+                      <Crown size={14} /> Buy Pro <ExternalLink size={13} />
+                    </a>
+                  ) : null}
+                </div>
+              </div>
+            </>
+          )}
+
+          {activeCategory === 'tim' && (
+            <>
+              <div className="card">
+                <div className="section-header" style={{ marginBottom: 8 }}>
+                  <h2 style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>Penelitian &amp; Kolaborasi Tim</h2>
+                  {syncSnapshot.pendingCollabCount > 0 && (
+                    <span className="badge badge--gold">Menunggu koneksi</span>
+                  )}
+                </div>
+                <p className="field-hint" style={{ marginTop: 0, marginBottom: 12 }}>
+                  Setiap Project penelitian memiliki kode tim tersendiri (misal dosen dapat membuat beberapa Project dan membagikan kode masing-masing ke tim mahasiswanya). Perubahan data disinkronkan otomatis saat online.
+                </p>
+                <button type="button" className="btn btn--primary btn--full" onClick={onOpenTeamCollab}>
+                  <Users size={16} /> Buka Menu Kode Tim
+                </button>
+              </div>
+
+              {/* Kelola Daftar Project */}
               <div className="card">
                 <div className="section-header">
-                  <h2 style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>Kelola Daftar Proyek ({projects.length})</h2>
+                  <h2 style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>Kelola Daftar Project ({projects.length})</h2>
                 </div>
                 {projects.length === 0 ? (
-                  <div className="field-hint">Belum ada proyek tersimpan.</div>
+                  <div className="field-hint">Belum ada Project tersimpan.</div>
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                     {projects.map((p) => (
@@ -538,11 +707,34 @@ export function AkunBackupPage({
                             <div style={{ fontWeight: 800, fontSize: 14.5 }}>{p.name}</div>
                             <div className="field-hint mono">
                               {p.commodity} • {p.designType} • {p.replications} ulangan
-                              {p.collabCode ? ` • ${p.collabCode}` : ''}
                             </div>
+                            {p.collabCode && (
+                              <div className="field-hint mono" style={{ color: 'var(--leaf)', marginTop: 2 }}>
+                                Kode Tim: <strong>{p.collabCode}</strong>
+                              </div>
+                            )}
                           </div>
                           <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
-                            <button type="button" className="icon-btn" onClick={() => onEditProject(p)} title="Edit proyek">
+                            <button
+                              type="button"
+                              className="icon-btn"
+                              onClick={async () => {
+                                await onUpdateSettings({ activeProjectId: p.id });
+                                onOpenTeamCollab();
+                              }}
+                              title="Bagikan / kelola kode tim Project ini"
+                            >
+                              <Users size={14} />
+                            </button>
+                            <button
+                              type="button"
+                              className="icon-btn"
+                              onClick={() => void onDuplicateProject(p.id)}
+                              title="Duplikat struktur Project"
+                            >
+                              <Copy size={14} />
+                            </button>
+                            <button type="button" className="icon-btn" onClick={() => onEditProject(p)} title="Edit Project">
                               <Pencil size={14} />
                             </button>
                             <button
@@ -550,7 +742,7 @@ export function AkunBackupPage({
                               className="icon-btn"
                               style={{ color: 'var(--rust)' }}
                               onClick={() => setConfirmProject({ id: p.id, name: p.name })}
-                              title="Hapus proyek"
+                              title="Hapus Project"
                             >
                               <Trash2 size={14} />
                             </button>
@@ -564,20 +756,70 @@ export function AkunBackupPage({
             </>
           )}
 
-          {activeCategory === 'tim' && (
+          {activeCategory === 'preferensi' && (
             <div className="card">
               <div className="section-header" style={{ marginBottom: 8 }}>
-                <h2 style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>Kolaborasi Tim Peneliti</h2>
-                {syncSnapshot.pendingCollabCount > 0 && (
-                  <span className="badge badge--gold">Menunggu koneksi</span>
-                )}
+                <h2 style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>Preferensi Aplikasi</h2>
               </div>
-              <p className="field-hint" style={{ marginTop: 0, marginBottom: 12 }}>
-                Saat bergabung dalam tim, perubahan data otomatis disinkronkan ketika sinyal internet tersedia (jika offline, data tetap aman tersimpan di perangkat dan dikirim otomatis saat online).
-              </p>
-              <button type="button" className="btn btn--primary btn--full" onClick={onOpenTeamCollab}>
-                <Users size={16} /> Buka Menu Kode Tim
-              </button>
+
+              <label className="row-between" style={{ padding: '10px 0', cursor: 'pointer', gap: 12, borderBottom: '1px solid var(--line)' }}>
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: 14 }}>Auto-Watermark Foto Lapangan</div>
+                  <div className="field-hint">Menambahkan stempel Kode Petak dan HST otomatis di sudut bawah foto saat dokumentasi.</div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={Boolean(settings.autoWatermark)}
+                  onChange={(e) => void onUpdateSettings({ autoWatermark: e.target.checked })}
+                />
+              </label>
+
+              <label
+                className="row-between"
+                style={{
+                  padding: '10px 0',
+                  gap: 12,
+                  borderBottom: '1px solid var(--line)',
+                  opacity: Capacitor.isNativePlatform() ? 1 : 0.48,
+                  cursor: Capacitor.isNativePlatform() ? 'pointer' : 'not-allowed',
+                }}
+              >
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: 14, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    Local Notification <span className="badge badge--gold">APK Only</span>
+                  </div>
+                  <div className="field-hint">Mengirim pengingat otomatis di HP setiap jam 07.00 pada hari jadwal pengamatan HST.</div>
+                </div>
+                <input
+                  type="checkbox"
+                  disabled={!Capacitor.isNativePlatform()}
+                  checked={Capacitor.isNativePlatform() ? (settings.localNotificationsEnabled ?? true) : false}
+                  onChange={(e) => void onUpdateSettings({ localNotificationsEnabled: e.target.checked })}
+                />
+              </label>
+
+              <label
+                className="row-between"
+                style={{
+                  padding: '10px 0',
+                  gap: 12,
+                  opacity: Capacitor.isNativePlatform() ? 1 : 0.48,
+                  cursor: Capacitor.isNativePlatform() ? 'pointer' : 'not-allowed',
+                }}
+              >
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: 14, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    Haptic Feedback <span className="badge badge--gold">APK Only</span>
+                  </div>
+                  <div className="field-hint">Memberikan getaran halus saat data berhasil disimpan agar input di bawah terik matahari lebih meyakinkan.</div>
+                </div>
+                <input
+                  type="checkbox"
+                  disabled={!Capacitor.isNativePlatform()}
+                  checked={Capacitor.isNativePlatform() ? (settings.hapticEnabled ?? true) : false}
+                  onChange={(e) => void onUpdateSettings({ hapticEnabled: e.target.checked })}
+                />
+              </label>
             </div>
           )}
 

@@ -1,20 +1,20 @@
 :root {
-  --bg: #F3F4EE;
-  --bg-ambient: radial-gradient(circle at 18% 0%, rgba(63, 125, 74, 0.08), transparent 45%),
-                radial-gradient(circle at 86% 8%, rgba(184, 134, 47, 0.08), transparent 40%);
+  --bg: #F2EEE3;
+  --bg-ambient: radial-gradient(circle at 18% 0%, rgba(23, 59, 50, 0.08), transparent 45%),
+                radial-gradient(circle at 86% 8%, rgba(216, 194, 138, 0.14), transparent 40%);
   --surface: #FFFFFF;
-  --surface-elevated: #FAFBF8;
-  --surface-muted: #ECEEE7;
-  --ink: #18201A;
-  --ink-soft: #566258;
-  --ink-faint: #849086;
+  --surface-elevated: #FAF8F2;
+  --surface-muted: #E8E2D2;
+  --ink: #0F2A24;
+  --ink-soft: #516860;
+  --ink-faint: #7A8F87;
 
-  --forest: #2C4A2E;
-  --leaf: #3F7D4A;
-  --leaf-bright: #34D399;
-  --leaf-soft: rgba(63, 125, 74, 0.11);
-  --gold: #B8862F;
-  --gold-soft: rgba(184, 134, 47, 0.13);
+  --forest: #0F2A24;
+  --leaf: #173B32;
+  --leaf-bright: #5FD39D;
+  --leaf-soft: rgba(23, 59, 50, 0.10);
+  --gold: #9E6E14;
+  --gold-soft: rgba(216, 194, 138, 0.24);
   --rust: #C24E36;
   --rust-soft: rgba(194, 78, 54, 0.11);
   --sky: #3E6E8C;
@@ -23,17 +23,17 @@
   --soil-light: #F3ECE5;
 
   /* Backward-compatible aliases */
-  --leaf-dark: #2C4A2E;
-  --leaf-light: rgba(63, 125, 74, 0.11);
-  --grain: #B8862F;
-  --grain-light: rgba(184, 134, 47, 0.13);
+  --leaf-dark: #0F2A24;
+  --leaf-light: rgba(23, 59, 50, 0.10);
+  --grain: #9E6E14;
+  --grain-light: rgba(216, 194, 138, 0.24);
   --rust-light: rgba(194, 78, 54, 0.11);
-  --border: #E2E5DA;
-  --border-strong: #CBD0C0;
-  --line: #E2E5DA;
-  --line-strong: #CBD0C0;
+  --border: rgba(15, 42, 36, 0.12);
+  --border-strong: rgba(15, 42, 36, 0.22);
+  --line: rgba(15, 42, 36, 0.12);
+  --line-strong: rgba(15, 42, 36, 0.22);
 
-  --hero-bg: linear-gradient(135deg, #213A23 0%, #2C4A2E 52%, #192E1B 100%);
+  --hero-bg: linear-gradient(135deg, #173B32 0%, #0F2A24 100%);
 
   --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   --font-body: var(--font-sans);
@@ -51,8 +51,8 @@
   --shadow-hero: 0 16px 38px -10px rgba(25, 46, 27, 0.42);
   --shadow-dock: 0 14px 36px -6px rgba(24, 32, 26, 0.18), 0 0 0 1px rgba(24, 32, 26, 0.06);
 
-  --topbar-bg: rgba(243, 244, 238, 0.82);
-  --dock-bg: rgba(255, 255, 255, 0.88);
+  --topbar-bg: rgba(242, 238, 227, 0.86);
+  --dock-bg: rgba(255, 255, 255, 0.90);
   --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2318201A' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   --chevron-light: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23FFFFFF' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   --spring: cubic-bezier(0.22, 1, 0.36, 1);
@@ -60,36 +60,36 @@
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0E120F;
-  --bg-ambient: radial-gradient(circle at 18% 0%, rgba(52, 211, 153, 0.08), transparent 45%),
-                radial-gradient(circle at 86% 8%, rgba(217, 162, 66, 0.07), transparent 40%);
-  --surface: #161C17;
-  --surface-elevated: #1C241E;
-  --surface-muted: #212A22;
-  --ink: #EDF2EE;
-  --ink-soft: #9CA99E;
-  --ink-faint: #677569;
+  --bg: #0F2A24;
+  --bg-ambient: radial-gradient(circle at 18% 0%, rgba(216, 194, 138, 0.08), transparent 45%),
+                radial-gradient(circle at 86% 8%, rgba(23, 59, 50, 0.28), transparent 40%);
+  --surface: #173B32;
+  --surface-elevated: #1E493E;
+  --surface-muted: #1E493E;
+  --ink: #F2EEE3;
+  --ink-soft: #8FA39B;
+  --ink-faint: #6D837B;
 
-  --leaf: #4B9E5C;
-  --leaf-dark: #74C682;
-  --leaf-soft: rgba(75, 158, 92, 0.16);
-  --leaf-light: rgba(75, 158, 92, 0.16);
-  --gold: #DFAA4E;
-  --grain: #DFAA4E;
-  --gold-soft: rgba(223, 170, 78, 0.16);
-  --grain-light: rgba(223, 170, 78, 0.16);
+  --leaf: #D8C28A;
+  --leaf-dark: #F2EEE3;
+  --leaf-soft: rgba(216, 194, 138, 0.16);
+  --leaf-light: rgba(216, 194, 138, 0.16);
+  --gold: #D8C28A;
+  --grain: #D8C28A;
+  --gold-soft: rgba(216, 194, 138, 0.16);
+  --grain-light: rgba(216, 194, 138, 0.16);
   --rust: #EA7A61;
-  --rust-soft: rgba(234, 122, 97, 0.16);
-  --rust-light: rgba(234, 122, 97, 0.16);
+  --rust-soft: rgba(234, 122, 97, 0.18);
+  --rust-light: rgba(234, 122, 97, 0.18);
   --sky: #5FA2C8;
   --sky-light: #192B36;
   --soil: #A68A6E;
   --soil-light: #2D251E;
 
-  --border: #283129;
-  --border-strong: #39463B;
-  --line: #283129;
-  --line-strong: #39463B;
+  --border: rgba(242, 238, 227, 0.12);
+  --border-strong: rgba(242, 238, 227, 0.22);
+  --line: rgba(242, 238, 227, 0.12);
+  --line-strong: rgba(242, 238, 227, 0.22);
 
   --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.35);
   --shadow-card: 0 8px 28px rgba(0, 0, 0, 0.4);

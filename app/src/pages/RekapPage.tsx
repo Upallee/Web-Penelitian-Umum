@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Copy, Download, FileSpreadsheet, Image as ImageIcon, TrendingUp, X } from 'lucide-react';
+import { Copy, Download, FileSpreadsheet, Image as ImageIcon, X } from 'lucide-react';
 import type {
+  AppSettings,
   ObservationEntry,
   ParameterDefinition,
   ResearchProject,
@@ -15,6 +16,8 @@ import {
 } from '../services/rekapEngine';
 import { formatPlotDisplay, getReplicationLabels, isTwoFactorDesign } from '../utils/designUtils';
 import { PhotoPreviewModal } from '../components/PhotoPreviewModal';
+import { ConfirmModal } from '../components/ConfirmModal';
+import { StatistikSection } from '../components/StatistikSection';
 import { useToast } from '../components/Toast';
 
 interface Props {
@@ -22,9 +25,11 @@ interface Props {
   parameters: ParameterDefinition[];
   entries: ObservationEntry[];
   labelMode: 'lahan' | 'skripsi';
+  settings?: AppSettings | null;
+  onUpdateSettings?: (patch: Partial<AppSettings>) => Promise<void>;
 }
 
-export function RekapPage({ project, parameters, entries, labelMode }: Props) {
+export function RekapPage({ project, parameters, entries, labelMode, settings, onUpdateSettings }: Props) {
   const { showToast } = useToast();
   const rekapableParams = useMemo(() => parameters.filter((p) => p.scope !== 'global'), [parameters]);
   const [selectedParamId, setSelectedParamId] = useState<string>('');
@@ -33,6 +38,8 @@ export function RekapPage({ project, parameters, entries, labelMode }: Props) {
   const [photoFinderOpen, setPhotoFinderOpen] = useState(false);
   const [photoRep, setPhotoRep] = useState<string>('all');
   const [photoTreatmentQuery, setPhotoTreatmentQuery] = useState<string>('');
+  const [emptyWarnOpen, setEmptyWarnOpen] = useState(false);
+  const [emptySummary, setEmptySummary] = useState('');
   const [photoSample, setPhotoSample] = useState<string>('all');
   const [previewPhoto, setPreviewPhoto] = useState<{
     entry: ObservationEntry;
@@ -147,13 +154,27 @@ export function RekapPage({ project, parameters, entries, labelMode }: Props) {
     await copyTsvLines([header, ...lines], 'Tabel Data Mentah');
   };
 
-  const handleExportExcel = async () => {
+  const runExcelExport = async () => {
     try {
       await exportProjectToExcel(project, parameters, entries, selectedParam, selectedSlot, labelMode);
       showToast('File Excel (.xlsx) berhasil dibuat.', 'success');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Gagal ekspor Excel.', 'error');
     }
+  };
+
+  const handleExportExcel = async () => {
+    if (rekapData) {
+      const missingReps = rekapData.allReps.filter((r) => r.grandMean === null).length;
+      if (missingReps > 0) {
+        setEmptySummary(
+          `Masih ada ${missingReps} dari ${rekapData.allReps.length} kombinasi perlakuan pada "${selectedParam?.name || 'parameter ini'}" yang belum memiliki data lengkap. Tetap lanjutkan ekspor Excel?`
+        );
+        setEmptyWarnOpen(true);
+        return;
+      }
+    }
+    await runExcelExport();
   };
 
   return (
@@ -233,34 +254,18 @@ export function RekapPage({ project, parameters, entries, labelMode }: Props) {
         )}
       </div>
 
-      {/* Coming Soon Spoiler: Analisis Statistik Otomatis */}
-      <div
-        className="card"
-        style={{
-          background: 'var(--gold-soft)',
-          borderColor: 'rgba(184, 134, 47, 0.32)',
-          display: 'flex',
-          alignItems: 'flex-start',
-          gap: 12,
-        }}
-      >
-        <div
-          className="cat-icon"
-          style={{ background: 'var(--surface)', color: 'var(--gold)', border: '1px solid rgba(184, 134, 47, 0.25)' }}
-        >
-          <TrendingUp size={19} />
-        </div>
-        <div style={{ minWidth: 0, flex: 1 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 4 }}>
-            <strong style={{ fontSize: 15 }}>Analisis Statistik Otomatis</strong>
-            <span className="badge badge--gold">SEGERA HADIR</span>
-          </div>
-          <div className="field-hint" style={{ color: 'var(--ink-soft)', lineHeight: 1.5 }}>
-            Hitung <strong>Uji F (ANOVA)</strong>, <strong>Koefisien Keragaman (KK)</strong>, serta uji lanjut{' '}
-            <strong>BNJ / DMRT 5%</strong> langsung dari data rekap tanpa perlu pindah ke SPSS.
-          </div>
-        </div>
-      </div>
+      {/* Analisis Statistik Otomatis (ANOVA + Uji Duncan + Mode Belajar) */}
+      {mode !== 'mentah' && selectedParam && (
+        <StatistikSection
+          project={project}
+          parameter={selectedParam}
+          entries={entries}
+          scheduleSlot={selectedSlot}
+          labelMode={labelMode}
+          settings={settings}
+          onUpdateSettings={onUpdateSettings}
+        />
+      )}
 
       {!selectedParam && mode !== 'mentah' ? (
         <div className="card">Belum ada parameter pengamatan per petak/sampel.</div>
@@ -568,6 +573,18 @@ export function RekapPage({ project, parameters, entries, labelMode }: Props) {
         title={previewPhoto?.title || ''}
         fileName={previewPhoto?.fileName || ''}
         onClose={() => setPreviewPhoto(null)}
+      />
+
+      <ConfirmModal
+        open={emptyWarnOpen}
+        title="Data Belum Lengkap"
+        message={emptySummary}
+        confirmLabel="Tetap Ekspor Excel"
+        onCancel={() => setEmptyWarnOpen(false)}
+        onConfirm={async () => {
+          setEmptyWarnOpen(false);
+          await runExcelExport();
+        }}
       />
     </div>
   );

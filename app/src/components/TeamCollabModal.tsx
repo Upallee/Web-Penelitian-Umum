@@ -1,13 +1,33 @@
-import { useState } from 'react';
-import { Copy, RefreshCw, Users, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Copy, RefreshCw, ShieldOff, Users, X } from 'lucide-react';
 import type {
   ObservationEntry,
   ParameterDefinition,
   PlantStatusRecord,
   ResearchProject,
 } from '../types/research';
-import { joinCollabRoom, publishCollabRoom, syncCollabRoom, type CollabRoomSnapshot } from '../services/serverApi';
+import {
+  deactivateCollabRoom,
+  fetchCollabRoomMembers,
+  joinCollabRoom,
+  publishCollabRoom,
+  syncCollabRoom,
+  type CollabMember,
+  type CollabRoomSnapshot,
+} from '../services/serverApi';
 import { useToast } from './Toast';
+
+function formatLastSeen(iso?: string): string {
+  if (!iso) return 'Baru bergabung';
+  const diffSec = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+  if (diffSec < 60) return 'Baru saja';
+  const mins = Math.floor(diffSec / 60);
+  if (mins < 60) return `${mins} menit lalu`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs} jam lalu`;
+  const days = Math.floor(hrs / 24);
+  return `${days} hari lalu`;
+}
 
 interface Props {
   open: boolean;
@@ -38,8 +58,18 @@ export function TeamCollabModal({
   const [tab, setTab] = useState<'share' | 'join'>(activeProject ? 'share' : 'join');
   const [joinCode, setJoinCode] = useState('');
   const [memberName, setMemberName] = useState(defaultMemberName);
-  const [members, setMembers] = useState<{ name: string; role: string; joinedAt: string }[]>([]);
+  const [members, setMembers] = useState<CollabMember[]>([]);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!open || !activeProject?.collabCode || !serverUrl) {
+      setMembers([]);
+      return;
+    }
+    fetchCollabRoomMembers(serverUrl, activeProject.collabCode)
+      .then((res) => setMembers(res.members || []))
+      .catch(() => {});
+  }, [open, activeProject?.id, activeProject?.collabCode, serverUrl]);
 
   if (!open) return null;
 
@@ -53,6 +83,7 @@ export function TeamCollabModal({
           parameters,
           entries,
           plantStatuses,
+          memberName: defaultMemberName || activeProject.surveyors[0] || undefined,
         });
         setMembers(synced.members);
         await onApplySnapshot(synced);
@@ -144,25 +175,52 @@ export function TeamCollabModal({
 
             {members.length > 0 && (
               <div className="card" style={{ marginBottom: 12 }}>
-                <div className="field-label" style={{ marginBottom: 6 }}>Anggota Terhubung</div>
-                <div className="chip-row">
+                <div className="field-label" style={{ marginBottom: 8 }}>Riwayat Akses Anggota ({members.length})</div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                   {members.map((m) => (
-                    <span key={m.name} className="badge badge--leaf">
-                      {m.name} ({m.role === 'owner' ? 'Utama' : 'Rekan'})
-                    </span>
+                    <div key={m.name} className="row-between" style={{ fontSize: 12.5, padding: '4px 0', borderBottom: '1px solid var(--line)' }}>
+                      <span style={{ fontWeight: 700 }}>
+                        {m.name} <span className="field-hint">({m.role === 'owner' ? 'Utama' : 'Rekan'})</span>
+                      </span>
+                      <span className="field-hint mono">{formatLastSeen(m.lastSeenAt || m.joinedAt)}</span>
+                    </div>
                   ))}
                 </div>
               </div>
             )}
 
-            <button type="button" className="btn btn--primary btn--full" onClick={handlePublishOrSync} disabled={busy}>
-              <RefreshCw size={15} />
-              {busy
-                ? 'Menyinkronkan...'
-                : activeProject.collabCode
-                  ? 'Sinkronkan Data Tim Sekarang'
-                  : 'Buat Kode Undangan Tim'}
-            </button>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <button type="button" className="btn btn--primary btn--full" onClick={handlePublishOrSync} disabled={busy}>
+                <RefreshCw size={15} />
+                {busy
+                  ? 'Menyinkronkan...'
+                  : activeProject.collabCode
+                    ? 'Sinkronkan Data Tim Sekarang'
+                    : 'Buat Kode Undangan Tim'}
+              </button>
+              {activeProject.collabCode && (
+                <button
+                  type="button"
+                  className="btn btn--rust btn--sm btn--full"
+                  disabled={busy}
+                  onClick={async () => {
+                    setBusy(true);
+                    try {
+                      await deactivateCollabRoom(serverUrl, activeProject.collabCode!);
+                      await onUpdateProjectCode('');
+                      setMembers([]);
+                      showToast('Kode kolaborasi dinonaktifkan. Rekan tidak bisa lagi akses kode lama.', 'info');
+                    } catch (err) {
+                      showToast(err instanceof Error ? err.message : 'Gagal menonaktifkan kode.', 'error');
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  <ShieldOff size={14} /> Nonaktifkan Kode Tim
+                </button>
+              )}
+            </div>
           </div>
         ) : (
           <form onSubmit={handleJoin}>

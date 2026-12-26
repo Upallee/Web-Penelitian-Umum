@@ -1,5 +1,6 @@
 import { Camera, CameraResultType, CameraSource } from '@capacitor/camera';
 import { Capacitor } from '@capacitor/core';
+import { Directory, Filesystem } from '@capacitor/filesystem';
 
 export async function compressImageDataUrl(
   dataUrl: string,
@@ -57,6 +58,59 @@ export function readFileAsDataUrl(file: File): Promise<string> {
 
 export async function createThumbnailDataUrl(dataUrl: string): Promise<string> {
   return compressImageDataUrl(dataUrl, 280, 0.5);
+}
+
+export async function applyPhotoWatermark(dataUrl: string, label: string): Promise<string> {
+  if (!label.trim()) return dataUrl;
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = img.width;
+      canvas.height = img.height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        resolve(dataUrl);
+        return;
+      }
+      ctx.drawImage(img, 0, 0);
+      const fontSize = Math.max(14, Math.round(img.width * 0.024));
+      ctx.font = `600 ${fontSize}px system-ui, -apple-system, sans-serif`;
+      const padX = Math.round(fontSize * 0.8);
+      const padY = Math.round(fontSize * 0.55);
+      const textWidth = ctx.measureText(label).width;
+      const boxW = Math.min(img.width - 16, textWidth + padX * 2);
+      const boxH = fontSize + padY * 2;
+      const x = 12;
+      const y = img.height - boxH - 12;
+
+      ctx.fillStyle = 'rgba(15, 42, 36, 0.72)';
+      ctx.fillRect(x, y, boxW, boxH);
+      ctx.fillStyle = '#F2EEE3';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, x + padX, y + boxH / 2, boxW - padX * 2);
+      resolve(canvas.toDataURL('image/jpeg', 0.8));
+    };
+    img.onerror = () => resolve(dataUrl);
+    img.src = dataUrl;
+  });
+}
+
+export async function saveNativePhotoFile(dataUrl: string, filename: string): Promise<string> {
+  if (!Capacitor.isNativePlatform()) return dataUrl;
+  try {
+    const base64Data = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
+    const safeName = filename.replace(/[^a-zA-Z0-9._-]/g, '_');
+    const saved = await Filesystem.writeFile({
+      path: `agronote_photos/${safeName}.jpg`,
+      data: base64Data,
+      directory: Directory.Data,
+      recursive: true,
+    });
+    return Capacitor.convertFileSrc(saved.uri);
+  } catch {
+    return dataUrl;
+  }
 }
 
 export function dataUrlToBlob(dataUrl: string): Blob {

@@ -253,6 +253,53 @@ export function BerandaPage({
         </div>
       </div>
 
+      {/* Tugas Pengamatan Hari Ini (Checklist HST) */}
+      {(() => {
+        const todayTasks = parameters
+          .map((p) => {
+            const isDueHst = currentHst !== null && p.scheduleMode === 'hst' && (p.hstSchedule || []).includes(currentHst);
+            const isDaily = p.scheduleMode === 'daily_slot';
+            if (!isDueHst && !isDaily) return null;
+            const unitCount =
+              p.scope === 'per_sampel'
+                ? totalPlots * activeProject.samplesPerPlot
+                : p.scope === 'per_petak'
+                  ? totalPlots
+                  : (p.dailySlots?.length || 1);
+            const filledCount = entries.filter((e) => {
+              if (e.parameterId !== p.id) return false;
+              if (isDueHst) return e.scheduleSlot === `HST_${currentHst}` || e.hst === currentHst;
+              return e.dateObserved === todayIso();
+            }).length;
+            const remaining = Math.max(0, unitCount - filledCount);
+            return { id: p.id, name: p.name, remaining, unitCount, isDueHst };
+          })
+          .filter((x): x is NonNullable<typeof x> => x !== null);
+
+        if (todayTasks.length === 0) return null;
+        return (
+          <div className="card">
+            <div className="section-header" style={{ marginBottom: 8 }}>
+              <h3 className="section-title">Tugas Hari Ini ({currentHst} HST)</h3>
+              <span className="badge badge--gold">{todayTasks.length} parameter</span>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {todayTasks.map((t) => (
+                <div key={t.id} className="row-between" style={{ padding: '6px 0', borderBottom: '1px solid var(--line)' }}>
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: 13.5 }}>{t.name}</div>
+                    <div className="field-hint">{t.isDueHst ? `Jadwal ${currentHst} HST` : 'Pengamatan harian'}</div>
+                  </div>
+                  <button type="button" className="btn btn--soft btn--sm" onClick={onNavigateInput}>
+                    {t.remaining === 0 ? 'Lengkap ✓' : `Sisa ${t.remaining}`}
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      })()}
+
       {/* Category Progress */}
       {categoryProgress.length > 0 && (
         <div className="card">

@@ -6,7 +6,7 @@ import { identifyUserTelemetry } from './serverApi';
 
 export async function persistGoogleSessionAndTelemetry(
   serverUrl: string,
-  profile: { name: string; email: string },
+  profile: { name: string; email: string; avatarUrl?: string },
   markOpeningSeen = true
 ): Promise<void> {
   autoSyncService.clearDriveReauth();
@@ -14,6 +14,7 @@ export async function persistGoogleSessionAndTelemetry(
     localProfile: {
       name: profile.name,
       email: profile.email,
+      avatarUrl: profile.avatarUrl,
       authProvider: 'google',
       createdAt: new Date().toISOString(),
     },

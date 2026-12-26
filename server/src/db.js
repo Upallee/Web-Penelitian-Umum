@@ -107,10 +107,36 @@ export async function createDatabase({
       PRIMARY KEY (user_key, project_id)
     );
 
+    CREATE TABLE IF NOT EXISTS password_resets (
+      id TEXT PRIMARY KEY,
+      email TEXT NOT NULL,
+      otp_hash TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      used INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS licenses (
+      id TEXT PRIMARY KEY,
+      code TEXT UNIQUE NOT NULL,
+      source TEXT NOT NULL,
+      plan TEXT NOT NULL,
+      project_quota INTEGER NOT NULL DEFAULT 1,
+      unlocked_project_ids TEXT NOT NULL DEFAULT '[]',
+      email TEXT,
+      device_id TEXT,
+      status TEXT NOT NULL DEFAULT 'unused',
+      expires_at TEXT,
+      redeemed_at TEXT,
+      created_at TEXT NOT NULL
+    );
+
     CREATE INDEX IF NOT EXISTS idx_param_cat ON parameter_templates(category);
     CREATE INDEX IF NOT EXISTS idx_param_usage ON parameter_templates(usage_count DESC);
     CREATE INDEX IF NOT EXISTS idx_login_created ON login_events(created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_user_sync_last ON user_sync_projects(last_synced_at);
+    CREATE INDEX IF NOT EXISTS idx_password_resets_email ON password_resets(LOWER(email));
+    CREATE INDEX IF NOT EXISTS idx_licenses_email ON licenses(LOWER(email));
   `);
 
   try {
@@ -130,6 +156,16 @@ export async function createDatabase({
   }
   try {
     await client.execute(`ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 1`);
+  } catch {
+    // Column already exists
+  }
+  try {
+    await client.execute(`ALTER TABLE users ADD COLUMN avatar_url TEXT`);
+  } catch {
+    // Column already exists
+  }
+  try {
+    await client.execute(`ALTER TABLE users ADD COLUMN hide_avatar INTEGER NOT NULL DEFAULT 0`);
   } catch {
     // Column already exists
   }

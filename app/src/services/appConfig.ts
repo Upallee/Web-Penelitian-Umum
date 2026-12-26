@@ -25,4 +25,7 @@ export const SYSTEM_CONFIG = {
   webAppUrl: inferWebAppUrl(),
   feedbackUrl: 'https://forms.gle/pbtWtRTHDvyQGmcE9',
   donationUrl: 'https://trakteer.id/upallee/tip',
+  mayarCheckoutUrl: (import.meta.env?.VITE_MAYAR_CHECKOUT_URL || '').trim(),
+  enableProStatistics: (import.meta.env?.VITE_ENABLE_PRO_STATISTICS || 'true') === 'true',
+  enableProPaywall: (import.meta.env?.VITE_ENABLE_PRO_PAYWALL || 'false') === 'true',
 };

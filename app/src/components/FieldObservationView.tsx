@@ -25,7 +25,13 @@ import {
   isTwoFactorDesign,
   todayIso,
 } from '../utils/designUtils';
-import { captureNativePhoto, readFileAsDataUrl } from '../utils/photoUtils';
+import {
+  applyPhotoWatermark,
+  captureNativePhoto,
+  readFileAsDataUrl,
+  saveNativePhotoFile,
+} from '../utils/photoUtils';
+import { triggerSaveHaptic } from '../services/nativeFeedback';
 
 interface Props {
   project: ResearchProject;
@@ -34,6 +40,8 @@ interface Props {
   plantStatuses: PlantStatusRecord[];
   labelMode: 'lahan' | 'skripsi';
   surveyor: string;
+  autoWatermark?: boolean;
+  hapticEnabled?: boolean;
   initialTarget?: {
     replication?: string;
     treatmentCode?: string;
@@ -52,6 +60,8 @@ export function FieldObservationView({
   plantStatuses,
   labelMode,
   surveyor,
+  autoWatermark = false,
+  hapticEnabled = true,
   initialTarget,
   onBack,
   onSaveEntry,
@@ -227,10 +237,22 @@ export function FieldObservationView({
     return warnings;
   }, [parameter, subValues, subCount, metricsMap]);
 
+  const processSelectedPhoto = async (rawDataUrl: string) => {
+    let processed = rawDataUrl;
+    if (autoWatermark) {
+      const hst = calculateHst(project.plantingDate, dateObserved);
+      const plotTag = parameter.scope === 'global' ? 'GLOBAL' : `${treatmentCode}-${replication}`;
+      const stamp = `${plotTag} | ${hst !== null ? `${hst} HST` : dateObserved}`;
+      processed = await applyPhotoWatermark(rawDataUrl, stamp);
+    }
+    const finalRef = await saveNativePhotoFile(processed, `${project.id}_${parameter.key}_${Date.now()}`);
+    setPhotoDataUrl(finalRef);
+  };
+
   const handlePhotoClick = async () => {
     if (Capacitor.isNativePlatform()) {
       const dataUrl = await captureNativePhoto();
-      if (dataUrl) setPhotoDataUrl(dataUrl);
+      if (dataUrl) await processSelectedPhoto(dataUrl);
     } else {
       fileInputRef.current?.click();
     }
@@ -333,6 +355,7 @@ export function FieldObservationView({
     setSaving(true);
     try {
       await onSaveEntry(payload);
+      void triggerSaveHaptic(hapticEnabled);
       setOverwriteConfirm(null);
       advanceNext();
     } finally {
@@ -463,15 +486,14 @@ export function FieldObservationView({
                     <button
                       key={n}
                       type="button"
-                      className={`chip mono ${
-                        sampleIndex === n
-                          ? 'chip--active'
-                          : dead
-                            ? 'chip--dead'
-                            : isFilled
-                              ? 'chip--done'
-                              : ''
-                      }`}
+                      className={`chip mono ${sampleIndex === n
+                        ? 'chip--active'
+                        : dead
+                          ? 'chip--dead'
+                          : isFilled
+                            ? 'chip--done'
+                            : ''
+                        }`}
                       onClick={() => setSampleIndex(n)}
                     >
                       S{n} {isFilled && <Check size={13} />}
@@ -761,7 +783,7 @@ export function FieldObservationView({
                 const file = e.target.files?.[0];
                 if (file) {
                   const compressed = await readFileAsDataUrl(file);
-                  setPhotoDataUrl(compressed);
+                  await processSelectedPhoto(compressed);
                 }
               }}
             />

@@ -1,8 +1,9 @@
-import { randomUUID, createHash } from 'node:crypto';
+import { randomBytes, randomUUID, createHash } from 'node:crypto';
 import express from 'express';
 import cors from 'cors';
 import { createDatabase } from './db.js';
 import { seedOfficialTemplates } from './seed.js';
+import { sendPasswordResetOtp, sendProPurchaseReceipt } from './emailService.js';
 import {
   createRequireAuthWithDb,
   decryptSecret,
@@ -241,11 +242,95 @@ export async function createApp({ dbUrl, authToken } = {}) {
 
   app.get('/api/auth/me', requireAuth, async (req, res) => {
     const row = await db.get(
-      'SELECT id, email, name, institution, role, created_at, last_login_at FROM users WHERE id = ?',
+      'SELECT id, email, name, institution, role, avatar_url, hide_avatar, created_at, last_login_at FROM users WHERE id = ?',
       [req.user.id]
     );
     if (!row) return res.status(404).json({ error: 'Pengguna tidak ditemukan.' });
     return res.json({ user: row });
+  });
+
+  app.patch('/api/auth/profile', requireAuth, async (req, res) => {
+    const { name, institution, avatarUrl, hideAvatar } = req.body || {};
+    const existing = await db.get('SELECT * FROM users WHERE id = ?', [req.user.id]);
+    if (!existing) return res.status(404).json({ error: 'Pengguna tidak ditemukan.' });
+
+    const nextName = typeof name === 'string' && name.trim() ? name.trim() : existing.name;
+    const nextInst = typeof institution === 'string' ? institution.trim() : existing.institution;
+    const nextHide = typeof hideAvatar === 'boolean' ? (hideAvatar ? 1 : 0) : Number(existing.hide_avatar || 0);
+    const nextAvatar = nextHide ? null : (typeof avatarUrl === 'string' ? avatarUrl.trim() || null : existing.avatar_url);
+
+    await db.run(
+      'UPDATE users SET name = ?, institution = ?, avatar_url = ?, hide_avatar = ? WHERE id = ?',
+      [nextName, nextInst, nextAvatar, nextHide, req.user.id]
+    );
+    const updated = await db.get(
+      'SELECT id, email, username, name, institution, role, avatar_url, hide_avatar FROM users WHERE id = ?',
+      [req.user.id]
+    );
+    return res.json({ ok: true, user: updated });
+  });
+
+  app.post('/api/auth/forgot-password', authLimiter, async (req, res) => {
+    const cleanEmail = String(req.body?.email || '').trim().toLowerCase();
+    if (!cleanEmail) return res.status(400).json({ error: 'Email wajib diisi.' });
+
+    const user = await db.get('SELECT id, email, name FROM users WHERE LOWER(email) = ?', [cleanEmail]);
+    if (!user) {
+      // Jangan membocorkan apakah email terdaftar
+      return res.json({ ok: true, message: 'Jika email terdaftar, kode OTP telah dikirim.' });
+    }
+
+    const otp = String(Math.floor(100000 + Math.random() * 900000));
+    const otpHash = createHash('sha256').update(otp).digest('hex');
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + 15 * 60_000).toISOString();
+
+    await db.run(
+      'INSERT INTO password_resets (id, email, otp_hash, expires_at, used, created_at) VALUES (?, ?, ?, ?, 0, ?)',
+      [randomUUID(), cleanEmail, otpHash, expiresAt, now.toISOString()]
+    );
+
+    try {
+      const mailRes = await sendPasswordResetOtp({ email: cleanEmail, name: user.name, otp });
+      return res.json({
+        ok: true,
+        sent: mailRes.sent,
+        message: mailRes.sent
+          ? 'Kode OTP reset password telah dikirim ke email Anda.'
+          : 'OTP dibuat (Brevo belum dikonfigurasi di server).',
+      });
+    } catch (err) {
+      return res.status(500).json({ error: `Gagal mengirim email OTP: ${err.message}` });
+    }
+  });
+
+  app.post('/api/auth/reset-password', authLimiter, async (req, res) => {
+    const cleanEmail = String(req.body?.email || '').trim().toLowerCase();
+    const otp = String(req.body?.otp || '').trim();
+    const newPassword = String(req.body?.newPassword || '');
+    if (!cleanEmail || !otp || newPassword.length < 6) {
+      return res.status(400).json({ error: 'Email, OTP, dan password baru (min. 6 karakter) wajib diisi.' });
+    }
+
+    const otpHash = createHash('sha256').update(otp).digest('hex');
+    const row = await db.get(
+      'SELECT * FROM password_resets WHERE LOWER(email) = ? AND otp_hash = ? AND used = 0 ORDER BY created_at DESC LIMIT 1',
+      [cleanEmail, otpHash]
+    );
+    if (!row || new Date(String(row.expires_at)).getTime() < Date.now()) {
+      return res.status(400).json({ error: 'Kode OTP tidak valid atau sudah kedaluwarsa.' });
+    }
+
+    const user = await db.get('SELECT id, token_version FROM users WHERE LOWER(email) = ?', [cleanEmail]);
+    if (!user) return res.status(404).json({ error: 'Akun tidak ditemukan.' });
+
+    await db.run('UPDATE password_resets SET used = 1 WHERE id = ?', [row.id]);
+    await db.run('UPDATE users SET password_hash = ?, token_version = ? WHERE id = ?', [
+      hashPassword(newPassword),
+      Number(user.token_version || 1) + 1,
+      user.id,
+    ]);
+    return res.json({ ok: true, message: 'Password berhasil direset. Silakan login kembali.' });
   });
 
   // Auto-telemetry for Local Profile & Google Sign-In users (protected against overwriting server accounts)
@@ -649,9 +734,11 @@ export async function createApp({ dbUrl, authToken } = {}) {
     const entries = JSON.parse(String(row.entries_json));
     const plantStatuses = JSON.parse(String(row.plant_statuses_json));
     const members = JSON.parse(String(row.members_json));
-
-    if (!members.some((m) => m.name.toLowerCase() === memberName.toLowerCase())) {
-      members.push({ name: memberName, role: 'member', joinedAt: now });
+    const existingMember = members.find((m) => m.name.toLowerCase() === memberName.toLowerCase());
+    if (existingMember) {
+      existingMember.lastSeenAt = now;
+    } else {
+      members.push({ name: memberName, role: 'member', joinedAt: now, lastSeenAt: now });
     }
     if (!Array.isArray(project.surveyors)) project.surveyors = [];
     if (!project.surveyors.some((s) => s.toLowerCase() === memberName.toLowerCase())) {
@@ -672,6 +759,19 @@ export async function createApp({ dbUrl, authToken } = {}) {
       members,
       updatedAt: now,
     });
+  });
+
+  app.get('/api/collab/rooms/:code/members', async (req, res) => {
+    const code = String(req.params.code || '').trim().toUpperCase();
+    const row = await db.get('SELECT members_json, updated_at FROM collab_rooms WHERE code = ?', [code]);
+    if (!row) return res.status(404).json({ error: 'Kode kolaborasi tidak ditemukan atau sudah dinonaktifkan.' });
+    return res.json({ members: JSON.parse(String(row.members_json || '[]')), updatedAt: row.updated_at });
+  });
+
+  app.delete('/api/collab/rooms/:code', async (req, res) => {
+    const code = String(req.params.code || '').trim().toUpperCase();
+    await db.run('DELETE FROM collab_rooms WHERE code = ?', [code]);
+    return res.json({ ok: true });
   });
 
   app.post('/api/collab/rooms/:code/sync', collabLimiter, async (req, res) => {
@@ -697,16 +797,22 @@ export async function createApp({ dbUrl, authToken } = {}) {
     const mergedEntries = mergeByIdAndUpdatedAt(JSON.parse(String(row.entries_json)), incomingEntries);
     const mergedStatuses = mergeByIdAndUpdatedAt(JSON.parse(String(row.plant_statuses_json)), incomingStatuses);
     const members = JSON.parse(String(row.members_json));
+    const syncMember = String(req.body?.memberName || '').trim();
+    if (syncMember) {
+      const found = members.find((m) => m.name.toLowerCase() === syncMember.toLowerCase());
+      if (found) found.lastSeenAt = now;
+    }
 
     await db.run(
       `UPDATE collab_rooms
-       SET project_json = ?, parameters_json = ?, entries_json = ?, plant_statuses_json = ?, updated_at = ?
+       SET project_json = ?, parameters_json = ?, entries_json = ?, plant_statuses_json = ?, members_json = ?, updated_at = ?
        WHERE code = ?`,
       [
         JSON.stringify(nextProject),
         JSON.stringify(mergedParams),
         JSON.stringify(mergedEntries),
         JSON.stringify(mergedStatuses),
+        JSON.stringify(members),
         now,
         code,
       ]
@@ -721,6 +827,19 @@ export async function createApp({ dbUrl, authToken } = {}) {
       members,
       updatedAt: now,
     });
+  });
+
+  app.get('/api/collab/rooms/:code/members', async (req, res) => {
+    const code = String(req.params.code || '').trim().toUpperCase();
+    const row = await db.get('SELECT members_json, updated_at FROM collab_rooms WHERE code = ?', [code]);
+    if (!row) return res.status(404).json({ error: 'Kode kolaborasi tidak ditemukan atau sudah dinonaktifkan.' });
+    return res.json({ members: JSON.parse(String(row.members_json || '[]')), updatedAt: row.updated_at });
+  });
+
+  app.delete('/api/collab/rooms/:code', async (req, res) => {
+    const code = String(req.params.code || '').trim().toUpperCase();
+    await db.run('DELETE FROM collab_rooms WHERE code = ?', [code]);
+    return res.json({ ok: true });
   });
 
   // ──────────────────────────────────────────────────
@@ -952,6 +1071,241 @@ export async function createApp({ dbUrl, authToken } = {}) {
     }));
 
     return res.json({ ok: true, syncedAt: now, projects });
+  });
+
+  // ──────────────────────────────────────────────────
+  // Pro License & Mayar Webhook (Feature-Flagged)
+  // ──────────────────────────────────────────────────
+  const PRO_PAYWALL_ENABLED = process.env.PRO_PAYWALL_ENABLED === 'true';
+  const MAYAR_CHECKOUT_URL = (process.env.MAYAR_CHECKOUT_URL || '').trim();
+  const FREE_PRO_QUOTA = Math.max(0, Number(process.env.FREE_PRO_QUOTA ?? 20));
+
+  function formatLicenseResponse(row) {
+    let unlocked = [];
+    try {
+      unlocked = JSON.parse(String(row.unlocked_project_ids || '[]'));
+    } catch {
+      unlocked = [];
+    }
+    const isExpired = row.expires_at ? new Date(String(row.expires_at)).getTime() < Date.now() : false;
+    return {
+      isPro: row.status === 'active' && !isExpired,
+      code: row.code,
+      source: row.source,
+      plan: row.plan,
+      projectQuota: Number(row.project_quota || 1),
+      unlockedProjectIds: Array.isArray(unlocked) ? unlocked : [],
+      expiresAt: row.expires_at || null,
+      email: row.email || null,
+    };
+  }
+
+  app.get('/api/license/status', async (req, res) => {
+    const email = String(req.query.email || '').trim().toLowerCase();
+    const deviceId = String(req.query.deviceId || '').trim();
+
+    let row = null;
+    if (email) {
+      row = await db.get(
+        `SELECT * FROM licenses WHERE LOWER(email) = ? AND status = 'active' ORDER BY redeemed_at DESC LIMIT 1`,
+        [email]
+      );
+    }
+    if (!row && deviceId) {
+      row = await db.get(
+        `SELECT * FROM licenses WHERE device_id = ? AND status = 'active' ORDER BY redeemed_at DESC LIMIT 1`,
+        [deviceId]
+      );
+    }
+
+    const promoUsed = Number(
+      (await db.get(`SELECT COUNT(*) AS c FROM licenses WHERE source = 'promo_launch'`))?.c || 0
+    );
+    const userClaimedPromo = email
+      ? Boolean(await db.get(`SELECT id FROM licenses WHERE source = 'promo_launch' AND LOWER(email) = ?`, [email]))
+      : false;
+    const claimAvailable = promoUsed < FREE_PRO_QUOTA && !userClaimedPromo;
+
+    if (!row) {
+      return res.json({
+        paywallEnabled: PRO_PAYWALL_ENABLED,
+        mayarCheckoutUrl: MAYAR_CHECKOUT_URL,
+        claimAvailable,
+        license: null,
+      });
+    }
+    const license = formatLicenseResponse(row);
+    const licenseToken = signToken({ type: 'pro_license', ...license }, 60 * 60 * 24 * 365);
+    return res.json({
+      paywallEnabled: PRO_PAYWALL_ENABLED,
+      mayarCheckoutUrl: MAYAR_CHECKOUT_URL,
+      claimAvailable,
+      license,
+      licenseToken,
+    });
+  });
+
+  app.post('/api/license/claim-free', authLimiter, async (req, res) => {
+    const email = String(req.body?.email || '').trim().toLowerCase();
+    const deviceId = String(req.body?.deviceId || '').trim() || null;
+    const projectId = String(req.body?.projectId || '').trim();
+    if (!email) {
+      return res.status(400).json({ error: 'Silakan login atau isi email akun terlebih dahulu untuk Claim Pro.' });
+    }
+
+    const alreadyClaimed = await db.get(
+      `SELECT * FROM licenses WHERE source = 'promo_launch' AND LOWER(email) = ? LIMIT 1`,
+      [email]
+    );
+    if (alreadyClaimed) {
+      return res.status(409).json({ error: 'Akun ini sudah pernah mengklaim Pro gratis (1 akun = 1 proyek).' });
+    }
+
+    const promoUsed = Number(
+      (await db.get(`SELECT COUNT(*) AS c FROM licenses WHERE source = 'promo_launch'`))?.c || 0
+    );
+    if (promoUsed >= FREE_PRO_QUOTA) {
+      return res.status(409).json({ error: 'Kuota Claim Pro gratis sudah habis. Silakan lanjutkan melalui Buy Pro.' });
+    }
+
+    const nowIso = new Date().toISOString();
+    const code = `FREE-${randomBytes(3).toString('hex').toUpperCase()}`;
+    const unlocked = projectId ? [projectId] : [];
+    await db.run(
+      `INSERT INTO licenses (id, code, source, plan, project_quota, unlocked_project_ids, email, device_id, status, redeemed_at, created_at)
+       VALUES (?, ?, 'promo_launch', 'pro_per_project', 1, ?, ?, ?, 'active', ?, ?)`,
+      [randomUUID(), code, JSON.stringify(unlocked), email, deviceId, nowIso, nowIso]
+    );
+
+    const created = await db.get('SELECT * FROM licenses WHERE code = ?', [code]);
+    const license = formatLicenseResponse(created);
+    const licenseToken = signToken({ type: 'pro_license', ...license }, 60 * 60 * 24 * 365);
+    return res.status(201).json({
+      ok: true,
+      paywallEnabled: PRO_PAYWALL_ENABLED,
+      claimAvailable: false,
+      license,
+      licenseToken,
+    });
+  });
+
+  app.post('/api/license/redeem', authLimiter, async (req, res) => {
+    const code = String(req.body?.code || '').trim().toUpperCase();
+    const email = String(req.body?.email || '').trim().toLowerCase() || null;
+    const deviceId = String(req.body?.deviceId || '').trim() || null;
+    if (!code) return res.status(400).json({ error: 'Kode lisensi wajib diisi.' });
+
+    const row = await db.get('SELECT * FROM licenses WHERE UPPER(code) = ?', [code]);
+    if (!row) return res.status(404).json({ error: 'Kode lisensi tidak ditemukan.' });
+    if (row.status === 'revoked') return res.status(403).json({ error: 'Kode lisensi sudah dibekukan.' });
+
+    if (row.status === 'active') {
+      const sameOwner = (email && row.email && String(row.email).toLowerCase() === email)
+        || (deviceId && row.device_id && String(row.device_id) === deviceId);
+      if (!sameOwner) {
+        return res.status(409).json({ error: 'Kode lisensi sudah digunakan pada akun/perangkat lain.' });
+      }
+    }
+
+    const nowIso = new Date().toISOString();
+    let nextExpires = row.expires_at;
+    if (!nextExpires && row.plan === 'pro_6m') {
+      nextExpires = new Date(Date.now() + 180 * 24 * 60 * 60 * 1000).toISOString();
+    } else if (!nextExpires && row.plan === 'pro_12m') {
+      nextExpires = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString();
+    }
+
+    await db.run(
+      `UPDATE licenses SET status = 'active', email = COALESCE(?, email), device_id = COALESCE(?, device_id), expires_at = ?, redeemed_at = COALESCE(redeemed_at, ?) WHERE id = ?`,
+      [email, deviceId, nextExpires, nowIso, row.id]
+    );
+    const updated = await db.get('SELECT * FROM licenses WHERE id = ?', [row.id]);
+    const license = formatLicenseResponse(updated);
+    const licenseToken = signToken({ type: 'pro_license', ...license }, 60 * 60 * 24 * 365);
+    return res.json({ ok: true, paywallEnabled: PRO_PAYWALL_ENABLED, license, licenseToken });
+  });
+
+  app.post('/api/license/unlock-project', authLimiter, async (req, res) => {
+    const code = String(req.body?.code || '').trim().toUpperCase();
+    const projectId = String(req.body?.projectId || '').trim();
+    if (!code || !projectId) return res.status(400).json({ error: 'Kode dan projectId wajib diisi.' });
+
+    const row = await db.get(`SELECT * FROM licenses WHERE UPPER(code) = ? AND status = 'active'`, [code]);
+    if (!row) return res.status(404).json({ error: 'Lisensi aktif tidak ditemukan.' });
+
+    const license = formatLicenseResponse(row);
+    if (!license.unlockedProjectIds.includes(projectId)) {
+      if (row.plan === 'pro_per_project' && license.unlockedProjectIds.length >= license.projectQuota) {
+        return res.status(403).json({ error: 'Kuota proyek untuk lisensi ini sudah penuh.' });
+      }
+      const nextList = [...license.unlockedProjectIds, projectId];
+      await db.run('UPDATE licenses SET unlocked_project_ids = ? WHERE id = ?', [JSON.stringify(nextList), row.id]);
+    }
+    const updated = await db.get('SELECT * FROM licenses WHERE id = ?', [row.id]);
+    const finalLicense = formatLicenseResponse(updated);
+    const licenseToken = signToken({ type: 'pro_license', ...finalLicense }, 60 * 60 * 24 * 365);
+    return res.json({ ok: true, license: finalLicense, licenseToken });
+  });
+
+  app.post('/api/webhooks/mayar', async (req, res) => {
+    const secret = (process.env.MAYAR_WEBHOOK_SECRET || '').trim();
+    const incomingToken = String(req.headers['x-callback-token'] || req.headers['x-mayar-signature'] || '').trim();
+    if (secret && incomingToken !== secret) {
+      return res.status(403).json({ error: 'Webhook signature tidak valid.' });
+    }
+
+    const body = req.body || {};
+    const event = String(body.event || '');
+    if (event !== 'payment.received') {
+      return res.json({ ok: true, ignored: true });
+    }
+
+    const data = body.data || {};
+    const buyerEmail = String(data.customerEmail || data.email || '').trim().toLowerCase();
+    const buyerName = String(data.customerName || data.name || buyerEmail).trim();
+    const productName = String(data.productName || data.productTitle || '').toLowerCase();
+    const amount = Number(data.amount || 0);
+    const plan = (productName.includes('unlimited') || productName.includes('12') || productName.includes('dosen') || amount >= 45000)
+      ? 'pro_12m'
+      : 'pro_per_project';
+    const expiresAt = plan === 'pro_12m' ? new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString() : null;
+    const code = `AGRO-${randomBytes(3).toString('hex').toUpperCase()}-${randomBytes(2).toString('hex').toUpperCase()}`;
+    const nowIso = new Date().toISOString();
+
+    await db.run(
+      `INSERT INTO licenses (id, code, source, plan, project_quota, unlocked_project_ids, email, status, expires_at, redeemed_at, created_at)
+       VALUES (?, ?, 'mayar', ?, 1, '[]', ?, ?, ?, ?, ?)`,
+      [randomUUID(), code, plan, buyerEmail || null, buyerEmail ? 'active' : 'unused', expiresAt, buyerEmail ? nowIso : null, nowIso]
+    );
+
+    if (buyerEmail) {
+      sendProPurchaseReceipt({ email: buyerEmail, name: buyerName, code, plan, expiresAt }).catch((e) => {
+        console.warn('Gagal kirim email bukti pembelian Pro:', e.message);
+      });
+    }
+    return res.json({ ok: true, code, plan });
+  });
+
+  app.post('/api/admin/licenses', async (req, res) => {
+    const key = req.headers['x-admin-key'] || req.query.key;
+    const user = await verifyBearerWithDb(db, req);
+    if (key !== adminKey && user?.role !== 'admin') {
+      return res.status(403).json({ error: 'Admin key tidak valid.' });
+    }
+    const { plan = 'pro_per_project', source = 'lynk', count = 1, projectQuota = 1 } = req.body || {};
+    const n = Math.min(50, Math.max(1, Number(count) || 1));
+    const nowIso = new Date().toISOString();
+    const codes = [];
+    for (let i = 0; i < n; i++) {
+      const code = `AGRO-${randomBytes(3).toString('hex').toUpperCase()}-${randomBytes(2).toString('hex').toUpperCase()}`;
+      await db.run(
+        `INSERT INTO licenses (id, code, source, plan, project_quota, unlocked_project_ids, status, created_at)
+         VALUES (?, ?, ?, ?, ?, '[]', 'unused', ?)`,
+        [randomUUID(), code, source, plan, Number(projectQuota) || 1, nowIso]
+      );
+      codes.push(code);
+    }
+    return res.status(201).json({ ok: true, codes });
   });
 
   // ──────────────────────────────────────────────────

@@ -360,25 +360,29 @@ export function ProjectWizardModal({ open, serverUrl, initialProject, onClose, o
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
               {(
                 [
-                  { id: 'RAKL_1F', label: 'RAKL 1 Faktor' },
-                  { id: 'RAKL_2F', label: 'RAKL Faktorial (2F)' },
-                  { id: 'RAL_1F', label: 'RAL 1 Faktor' },
-                  { id: 'RAL_2F', label: 'RAL Faktorial (2F)' },
+                  { id: 'RAKL', label: 'RAK (Acak Kelompok)' },
+                  { id: 'RAL', label: 'RAL (Acak Lengkap)' },
                 ] as const
-              ).map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  className={`chip ${designType === opt.id ? 'chip--active' : ''}`}
-                  style={{ justifyContent: 'center', fontSize: 12.5 }}
-                  onClick={() => {
-                    setDesignType(opt.id);
-                    regenerateLayout(opt.id, factor1Levels, factor2Levels, replications);
-                  }}
-                >
-                  {opt.label}
-                </button>
-              ))}
+              ).map((opt) => {
+                const isSelected = opt.id === 'RAL' ? designType.startsWith('RAL') : designType.startsWith('RAKL');
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    className={`chip ${isSelected ? 'chip--active' : ''}`}
+                    style={{ justifyContent: 'center', fontSize: 12.5 }}
+                    onClick={() => {
+                      const nextDesign: DesignType = isTwoFactorDesign(designType)
+                        ? (`${opt.id}_2F` as DesignType)
+                        : (`${opt.id}_1F` as DesignType);
+                      setDesignType(nextDesign);
+                      regenerateLayout(nextDesign, factor1Levels, factor2Levels, replications);
+                    }}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -417,10 +421,38 @@ export function ProjectWizardModal({ open, serverUrl, initialProject, onClose, o
             </button>
           </div>
 
-          {isTwoFactorDesign(designType) && (
+          {!isTwoFactorDesign(designType) ? (
+            <div style={{ marginBottom: 12 }}>
+              <button
+                type="button"
+                className="btn btn--soft btn--sm btn--full"
+                onClick={() => {
+                  const nextDesign: DesignType = designType.startsWith('RAL') ? 'RAL_2F' : 'RAKL_2F';
+                  setDesignType(nextDesign);
+                  regenerateLayout(nextDesign, factor1Levels, factor2Levels, replications);
+                }}
+              >
+                <Plus size={14} /> Tambah Faktor ke-2 (Faktorial)
+              </button>
+            </div>
+          ) : (
             <div className="card" style={{ marginBottom: 12, background: 'var(--surface-muted)' }}>
+              <div className="row-between" style={{ marginBottom: 8 }}>
+                <label className="field-label" style={{ margin: 0 }}>Nama Faktor 2</label>
+                <button
+                  type="button"
+                  className="btn btn--ghost btn--sm"
+                  style={{ color: 'var(--rust)' }}
+                  onClick={() => {
+                    const nextDesign: DesignType = designType.startsWith('RAL') ? 'RAL_1F' : 'RAKL_1F';
+                    setDesignType(nextDesign);
+                    regenerateLayout(nextDesign, factor1Levels, factor2Levels, replications);
+                  }}
+                >
+                  <Trash2 size={13} /> Hapus Faktor 2
+                </button>
+              </div>
               <div className="field-group" style={{ marginBottom: 8 }}>
-                <label className="field-label">Nama Faktor 2</label>
                 <input className="input" value={factor2Name} onChange={(e) => setFactor2Name(e.target.value)} />
               </div>
               {factor2Levels.map((lvl, idx) => (

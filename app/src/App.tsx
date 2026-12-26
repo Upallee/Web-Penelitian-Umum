@@ -26,6 +26,7 @@ import type {
 } from './types/research';
 import {
   detectPlatform,
+  fetchLicenseStatus,
   identifyUserTelemetry,
   isStandalonePwa,
   joinCollabRoom,
@@ -37,6 +38,7 @@ import {
 import type { BeforeInstallPromptEvent } from './components/InstallGuideModal';
 import type { SettingCategory } from './pages/AkunBackupPage';
 import { SYSTEM_CONFIG } from './services/appConfig';
+import { scheduleHstReminders } from './services/nativeFeedback';
 import { persistGoogleSessionAndTelemetry } from './services/authSessionHelper';
 import { autoSyncService, type AutoSyncSnapshot } from './services/autoSyncService';
 import {
@@ -174,6 +176,10 @@ function AppContent() {
   }, []);
 
   useEffect(() => {
+    void scheduleHstReminders(activeProject, parameters, settings.localNotificationsEnabled ?? true);
+  }, [activeProject?.id, activeProject?.plantingDate, parameters.length, settings.localNotificationsEnabled]);
+
+  useEffect(() => {
     const timer = setTimeout(() => setSplashVisible(false), 850);
     if (typeof navigator !== 'undefined' && navigator.storage?.persist) {
       void navigator.storage.persist().catch(() => undefined);
@@ -182,6 +188,20 @@ function AppContent() {
 
     void loadAll().then(async (cfg) => {
       const serverBase = cfg.serverUrl || SYSTEM_CONFIG.serverUrl;
+      if (serverBase) {
+        fetchLicenseStatus(serverBase, {
+          email: cfg.localProfile?.email || cfg.session?.user?.email,
+        })
+          .then(async (licRes) => {
+            await updateAppSettings({
+              remotePaywallEnabled: licRes.paywallEnabled,
+              remoteMayarUrl: licRes.mayarCheckoutUrl || '',
+              remoteClaimAvailable: Boolean(licRes.claimAvailable),
+              ...(licRes.license ? { proLicenseMeta: licRes.license, proLicenseToken: licRes.licenseToken || cfg.proLicenseToken } : {}),
+            });
+          })
+          .catch(() => { });
+      }
       if (redirectResult.error) {
         showToast(`Login Google gagal: ${redirectResult.error}`, 'error');
       } else if (redirectResult.code || redirectResult.accessToken) {
@@ -338,6 +358,38 @@ function AppContent() {
     showToast('Proyek dihapus.', 'info');
   };
 
+  const handleDuplicateProject = async (projectId: string) => {
+    const source = projects.find((p) => p.id === projectId);
+    if (!source) return;
+    const now = new Date().toISOString();
+    const newId = `proj_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const sourceParams = await db.parameters.where('projectId').equals(projectId).toArray();
+
+    const clonedProject: ResearchProject = {
+      ...source,
+      id: newId,
+      name: `${source.name} (Salinan)`,
+      collabCode: undefined,
+      createdAt: now,
+      updatedAt: now,
+    };
+    const clonedParams: ParameterDefinition[] = sourceParams.map((param, idx) => ({
+      ...param,
+      id: `param_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 6)}`,
+      projectId: newId,
+      createdAt: now,
+      updatedAt: now,
+    }));
+
+    await db.transaction('rw', db.projects, db.parameters, async () => {
+      await db.projects.put(clonedProject);
+      if (clonedParams.length > 0) await db.parameters.bulkPut(clonedParams);
+    });
+    await db.settings.update('global', { activeProjectId: newId });
+    await loadAll();
+    showToast(`Struktur "${source.name}" berhasil diduplikat.`, 'success');
+  };
+
   const handleAddParameterFromSchema = async (
     schema: ParameterSchema,
     templateId?: string,
@@ -448,7 +500,7 @@ function AppContent() {
     }
   };
 
-  const backHandlerRef = useRef<() => void>(() => {});
+  const backHandlerRef = useRef<() => void>(() => { });
   backHandlerRef.current = () => {
     if (exitingWithBackup) return;
     if (exitConfirmOpen) {
@@ -577,10 +629,10 @@ function AppContent() {
         showSplashOnly
         githubRepo={settings.githubRepo || SYSTEM_CONFIG.githubRepo}
         defaultGoogleClientId={settings.googleClientId || SYSTEM_CONFIG.googleClientId}
-        onLoginAccount={async () => {}}
-        onRegisterAccount={async () => {}}
-        onGoogleLogin={async () => {}}
-        onJoinResearch={async () => {}}
+        onLoginAccount={async () => { }}
+        onRegisterAccount={async () => { }}
+        onGoogleLogin={async () => { }}
+        onJoinResearch={async () => { }}
       />
     );
   }
@@ -689,7 +741,7 @@ function AppContent() {
     input: 'Parameter & Input',
     rekap: 'Rekap Data',
     riwayat: 'Riwayat',
-    akun: 'Akun & Backup',
+    akun: 'Settings',
   };
 
   const activeUserDisplay =
@@ -748,133 +800,141 @@ function AppContent() {
 
       <main>
         <Suspense fallback={<div className="page-container"><div className="card">Memuat...</div></div>}>
-        {activeParam && activeProject ? (
-          <FieldObservationView
-            project={activeProject}
-            parameter={activeParam}
-            entries={entries}
-            plantStatuses={plantStatuses}
-            labelMode={settings.labelMode}
-            surveyor={settings.activeSurveyor || activeUserDisplay || 'Peneliti'}
-            initialTarget={initialFormTarget}
-            onBack={() => {
-              setActiveParamId(null);
-              setInitialFormTarget(undefined);
-            }}
-            onSaveEntry={handleSaveEntry}
-            onOpenPlantStatus={(target) => {
-              setPlantStatusInitial(target);
-              setPlantStatusOpen(true);
-            }}
-          />
-        ) : tab === 'beranda' ? (
-          <BerandaPage
-            projects={projects}
-            activeProject={activeProject}
-            parameters={parameters}
-            entries={entries}
-            labelMode={settings.labelMode}
-            activeSurveyor={settings.activeSurveyor || activeProject?.surveyors[0] || ''}
-            onSelectProject={(id) => {
-              void handleUpdateSettings({ activeProjectId: id }).then(async () => {
+          {activeParam && activeProject ? (
+            <FieldObservationView
+              project={activeProject}
+              parameter={activeParam}
+              entries={entries}
+              plantStatuses={plantStatuses}
+              labelMode={settings.labelMode}
+              surveyor={settings.activeSurveyor || activeUserDisplay || 'Peneliti'}
+              autoWatermark={Boolean(settings.autoWatermark)}
+              hapticEnabled={settings.hapticEnabled ?? true}
+              initialTarget={initialFormTarget}
+              onBack={() => {
+                setActiveParamId(null);
+                setInitialFormTarget(undefined);
+              }}
+              onSaveEntry={handleSaveEntry}
+              onOpenPlantStatus={(target) => {
+                setPlantStatusInitial(target);
+                setPlantStatusOpen(true);
+              }}
+            />
+          ) : tab === 'beranda' ? (
+            <BerandaPage
+              projects={projects}
+              activeProject={activeProject}
+              parameters={parameters}
+              entries={entries}
+              labelMode={settings.labelMode}
+              activeSurveyor={settings.activeSurveyor || activeProject?.surveyors[0] || ''}
+              onSelectProject={(id) => {
+                void handleUpdateSettings({ activeProjectId: id }).then(async () => {
+                  await loadAll();
+                  void autoSyncService.pullProjectIfCollab(id);
+                });
+              }}
+              onOpenNewProject={() => {
+                setEditingProject(null);
+                setProjectWizardOpen(true);
+              }}
+              onOpenTeamCollab={() => setTeamCollabOpen(true)}
+              onChangeSurveyor={(name) => void handleUpdateSettings({ activeSurveyor: name })}
+              onUpdatePlantingDate={async (date) => {
+                if (!activeProject) return;
+                await db.projects.put({ ...activeProject, plantingDate: date, updatedAt: new Date().toISOString() });
                 await loadAll();
-                void autoSyncService.pullProjectIfCollab(id);
-              });
-            }}
-            onOpenNewProject={() => {
-              setEditingProject(null);
-              setProjectWizardOpen(true);
-            }}
-            onOpenTeamCollab={() => setTeamCollabOpen(true)}
-            onChangeSurveyor={(name) => void handleUpdateSettings({ activeSurveyor: name })}
-            onUpdatePlantingDate={async (date) => {
-              if (!activeProject) return;
-              await db.projects.put({ ...activeProject, plantingDate: date, updatedAt: new Date().toISOString() });
-              await loadAll();
-              void autoSyncService.queueChange(activeProject.id);
-              showToast('Tanggal tanam diperbarui.', 'success');
-            }}
-            onNavigateInput={() => setTab('input')}
-            onQuickPlotInput={(paramId, rep, treatmentCode) => {
-              setInitialFormTarget({ replication: rep, treatmentCode, sampleIndex: 1 });
-              setActiveParamId(paramId);
-              setTab('input');
-            }}
-          />
-        ) : tab === 'input' ? (
-          <InputPage
-            project={activeProject}
-            parameters={parameters}
-            entries={entries}
-            plantStatuses={plantStatuses}
-            onSelectParameter={(id) => {
-              setInitialFormTarget(undefined);
-              setActiveParamId(id);
-            }}
-            onOpenBank={() => setBankModalOpen(true)}
-            onCreateScratch={() => {
-              setEditingParam(null);
-              setClonedSchema(null);
-              setClonedTemplateId(undefined);
-              setBuilderOpen(true);
-            }}
-            onEditParameter={(p) => {
-              setEditingParam(p);
-              setClonedSchema(p);
-              setClonedTemplateId(p.templateId);
-              setBuilderOpen(true);
-            }}
-            onDeleteParameter={handleDeleteParameter}
-            onOpenPlantStatus={() => {
-              setPlantStatusInitial(undefined);
-              setPlantStatusOpen(true);
-            }}
-          />
-        ) : tab === 'rekap' ? (
-          <RekapPage
-            project={activeProject}
-            parameters={parameters}
-            entries={entries}
-            labelMode={settings.labelMode}
-          />
-        ) : tab === 'riwayat' ? (
-          <RiwayatPage
-            project={activeProject}
-            parameters={parameters}
-            entries={entries}
-            labelMode={settings.labelMode}
-            onEditEntry={(entry) => {
-              setInitialFormTarget({
-                replication: entry.replication,
-                treatmentCode: entry.treatmentCode,
-                sampleIndex: entry.sampleIndex,
-                scheduleSlot: entry.scheduleSlot,
-              });
-              setActiveParamId(entry.parameterId);
-              setTab('input');
-            }}
-            onDeleteEntry={handleDeleteEntry}
-          />
-        ) : (
-          <AkunBackupPage
-            settings={settings}
-            projects={projects}
-            syncSnapshot={syncSnapshot}
-            activeCategory={akunCategory}
-            onChangeCategory={setAkunCategory}
-            onUpdateSettings={handleUpdateSettings}
-            onEditProject={(proj) => {
-              setEditingProject(proj);
-              setProjectWizardOpen(true);
-            }}
-            onDeleteProject={handleDeleteProject}
-            onRestoreDone={async () => {
-              await loadAll();
-            }}
-            onOpenTeamCollab={() => setTeamCollabOpen(true)}
-            onNotifyUpdateAvailable={(info) => setUpdateInfo(info)}
-          />
-        )}
+                void autoSyncService.queueChange(activeProject.id);
+                showToast('Tanggal tanam diperbarui.', 'success');
+              }}
+              onNavigateInput={() => setTab('input')}
+              onQuickPlotInput={(paramId, rep, treatmentCode) => {
+                setInitialFormTarget({ replication: rep, treatmentCode, sampleIndex: 1 });
+                setActiveParamId(paramId);
+                setTab('input');
+              }}
+            />
+          ) : tab === 'input' ? (
+            <InputPage
+              project={activeProject}
+              parameters={parameters}
+              entries={entries}
+              plantStatuses={plantStatuses}
+              onSelectParameter={(id) => {
+                setInitialFormTarget(undefined);
+                setActiveParamId(id);
+              }}
+              onOpenBank={() => setBankModalOpen(true)}
+              onCreateScratch={() => {
+                setEditingParam(null);
+                setClonedSchema(null);
+                setClonedTemplateId(undefined);
+                setBuilderOpen(true);
+              }}
+              onEditParameter={(p) => {
+                setEditingParam(p);
+                setClonedSchema(p);
+                setClonedTemplateId(p.templateId);
+                setBuilderOpen(true);
+              }}
+              onDeleteParameter={handleDeleteParameter}
+              onOpenPlantStatus={() => {
+                setPlantStatusInitial(undefined);
+                setPlantStatusOpen(true);
+              }}
+            />
+          ) : tab === 'rekap' ? (
+            <RekapPage
+              project={activeProject}
+              parameters={parameters}
+              entries={entries}
+              labelMode={settings.labelMode}
+              settings={settings}
+              onUpdateSettings={async (patch) => {
+                await updateAppSettings(patch);
+                await loadAll();
+              }}
+            />
+          ) : tab === 'riwayat' ? (
+            <RiwayatPage
+              project={activeProject}
+              parameters={parameters}
+              entries={entries}
+              labelMode={settings.labelMode}
+              onEditEntry={(entry) => {
+                setInitialFormTarget({
+                  replication: entry.replication,
+                  treatmentCode: entry.treatmentCode,
+                  sampleIndex: entry.sampleIndex,
+                  scheduleSlot: entry.scheduleSlot,
+                });
+                setActiveParamId(entry.parameterId);
+                setTab('input');
+              }}
+              onDeleteEntry={handleDeleteEntry}
+            />
+          ) : (
+            <AkunBackupPage
+              settings={settings}
+              projects={projects}
+              syncSnapshot={syncSnapshot}
+              activeCategory={akunCategory}
+              onChangeCategory={setAkunCategory}
+              onUpdateSettings={handleUpdateSettings}
+              onEditProject={(proj) => {
+                setEditingProject(proj);
+                setProjectWizardOpen(true);
+              }}
+              onDuplicateProject={handleDuplicateProject}
+              onDeleteProject={handleDeleteProject}
+              onRestoreDone={async () => {
+                await loadAll();
+              }}
+              onOpenTeamCollab={() => setTeamCollabOpen(true)}
+              onNotifyUpdateAvailable={(info) => setUpdateInfo(info)}
+            />
+          )}
         </Suspense>
       </main>
 
@@ -936,7 +996,7 @@ function AppContent() {
             }}
           >
             <Settings size={18} />
-            <span>Akun</span>
+            <span>Settings</span>
           </button>
         </nav>
       </div>
@@ -953,64 +1013,64 @@ function AppContent() {
           onSave={handleSaveProject}
         />
 
-      <ParameterBankModal
-        open={bankModalOpen}
-        serverUrl={settings.serverUrl}
-        onClose={() => setBankModalOpen(false)}
-        onQuickAdd={async (schema, tplId) => {
-          setBankModalOpen(false);
-          await handleAddParameterFromSchema(schema, tplId, false);
-        }}
-        onCustomize={(schema, tplId) => {
-          setBankModalOpen(false);
-          setEditingParam(null);
-          setClonedSchema(schema);
-          setClonedTemplateId(tplId);
-          setBuilderOpen(true);
-        }}
-        onCreateScratch={() => {
-          setBankModalOpen(false);
-          setEditingParam(null);
-          setClonedSchema(null);
-          setClonedTemplateId(undefined);
-          setBuilderOpen(true);
-        }}
-      />
+        <ParameterBankModal
+          open={bankModalOpen}
+          serverUrl={settings.serverUrl}
+          onClose={() => setBankModalOpen(false)}
+          onQuickAdd={async (schema, tplId) => {
+            setBankModalOpen(false);
+            await handleAddParameterFromSchema(schema, tplId, false);
+          }}
+          onCustomize={(schema, tplId) => {
+            setBankModalOpen(false);
+            setEditingParam(null);
+            setClonedSchema(schema);
+            setClonedTemplateId(tplId);
+            setBuilderOpen(true);
+          }}
+          onCreateScratch={() => {
+            setBankModalOpen(false);
+            setEditingParam(null);
+            setClonedSchema(null);
+            setClonedTemplateId(undefined);
+            setBuilderOpen(true);
+          }}
+        />
 
-      <ParameterBuilderModal
-        open={builderOpen}
-        initialSchema={clonedSchema}
-        defaultCommodity={activeProject?.commodity || 'Umum'}
-        onClose={() => {
-          setBuilderOpen(false);
-          setEditingParam(null);
-          setClonedSchema(null);
-        }}
-        onSave={async (schema, shareToServer, meta) => {
-          await handleAddParameterFromSchema(schema, clonedTemplateId, shareToServer, meta);
-        }}
-      />
+        <ParameterBuilderModal
+          open={builderOpen}
+          initialSchema={clonedSchema}
+          defaultCommodity={activeProject?.commodity || 'Umum'}
+          onClose={() => {
+            setBuilderOpen(false);
+            setEditingParam(null);
+            setClonedSchema(null);
+          }}
+          onSave={async (schema, shareToServer, meta) => {
+            await handleAddParameterFromSchema(schema, clonedTemplateId, shareToServer, meta);
+          }}
+        />
 
-      <TeamCollabModal
-        open={teamCollabOpen}
-        serverUrl={settings.serverUrl}
-        activeProject={activeProject}
-        parameters={parameters}
-        entries={entries}
-        plantStatuses={plantStatuses}
-        defaultMemberName={settings.activeSurveyor || activeUserDisplay || ''}
-        onClose={() => setTeamCollabOpen(false)}
-        onApplySnapshot={applyCollabSnapshot}
-        onUpdateProjectCode={async (code) => {
-          if (!activeProject) return;
-          await db.projects.put({
-            ...activeProject,
-            collabCode: code,
-            updatedAt: new Date().toISOString(),
-          });
-          await loadAll();
-        }}
-      />
+        <TeamCollabModal
+          open={teamCollabOpen}
+          serverUrl={settings.serverUrl}
+          activeProject={activeProject}
+          parameters={parameters}
+          entries={entries}
+          plantStatuses={plantStatuses}
+          defaultMemberName={settings.activeSurveyor || activeUserDisplay || ''}
+          onClose={() => setTeamCollabOpen(false)}
+          onApplySnapshot={applyCollabSnapshot}
+          onUpdateProjectCode={async (code) => {
+            if (!activeProject) return;
+            await db.projects.put({
+              ...activeProject,
+              collabCode: code,
+              updatedAt: new Date().toISOString(),
+            });
+            await loadAll();
+          }}
+        />
 
         {activeProject && (
           <PlantStatusModal

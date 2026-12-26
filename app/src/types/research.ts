@@ -182,8 +182,21 @@ export interface LocalProfile {
   username?: string;
   institution?: string;
   email?: string;
+  avatarUrl?: string;
+  hideAvatar?: boolean;
   authProvider: 'local' | 'google' | 'server';
   createdAt: string;
+}
+
+export interface ProLicenseMeta {
+  isPro: boolean;
+  code: string;
+  source: string;
+  plan: 'pro_per_project' | 'pro_6m' | 'pro_12m' | string;
+  projectQuota: number;
+  unlockedProjectIds: string[];
+  expiresAt: string | null;
+  email: string | null;
 }
 
 export interface AppSettings {
@@ -200,4 +213,12 @@ export interface AppSettings {
   localProfile: LocalProfile | null;
   session: UserSession | null;
   theme?: 'light' | 'dark';
+  autoWatermark?: boolean;
+  localNotificationsEnabled?: boolean;
+  hapticEnabled?: boolean;
+  proLicenseToken?: string | null;
+  proLicenseMeta?: ProLicenseMeta | null;
+  remotePaywallEnabled?: boolean;
+  remoteMayarUrl?: string;
+  remoteClaimAvailable?: boolean;
 }

@@ -7,6 +7,7 @@ import type {
   ParameterSchema,
   ParameterTemplateItem,
   PlantStatusRecord,
+  ProLicenseMeta,
   ResearchProject,
   ResearchTemplateItem,
   UserSession,
@@ -254,13 +255,20 @@ export async function fetchResearchTemplates(
   return { items: BUILTIN_RESEARCH_TEMPLATES, fromServer: false };
 }
 
+export interface CollabMember {
+  name: string;
+  role: string;
+  joinedAt: string;
+  lastSeenAt?: string;
+}
+
 export interface CollabRoomSnapshot {
   code: string;
   project: ResearchProject;
   parameters: ParameterDefinition[];
   entries: ObservationEntry[];
   plantStatuses: PlantStatusRecord[];
-  members: { name: string; role: string; joinedAt: string }[];
+  members: CollabMember[];
   updatedAt: string;
 }
 
@@ -309,6 +317,7 @@ export async function syncCollabRoom(
     parameters: ParameterDefinition[];
     entries: ObservationEntry[];
     plantStatuses: PlantStatusRecord[];
+    memberName?: string;
   }
 ): Promise<CollabRoomSnapshot> {
   const base = normalizeBaseUrl(serverUrl);
@@ -321,6 +330,23 @@ export async function syncCollabRoom(
       body: JSON.stringify(payload),
     }
   );
+}
+
+export async function fetchCollabRoomMembers(
+  serverUrl: string,
+  code: string
+): Promise<{ members: CollabMember[]; updatedAt: string }> {
+  const base = normalizeBaseUrl(serverUrl);
+  if (!base) throw new Error('URL server belum diatur.');
+  return fetchJson(`${base}/api/collab/rooms/${encodeURIComponent(code.trim().toUpperCase())}/members`);
+}
+
+export async function deactivateCollabRoom(serverUrl: string, code: string): Promise<{ ok: boolean }> {
+  const base = normalizeBaseUrl(serverUrl);
+  if (!base) throw new Error('URL server belum diatur.');
+  return fetchJson(`${base}/api/collab/rooms/${encodeURIComponent(code.trim().toUpperCase())}`, {
+    method: 'DELETE',
+  });
 }
 
 export interface UserSyncProjectPayload {
@@ -359,5 +385,102 @@ export async function syncUserProjects(
       refreshSessionToken: auth.refreshSessionToken || undefined,
       projects,
     }),
+  });
+}
+
+export async function updateServerProfile(
+  serverUrl: string,
+  token: string,
+  payload: { name?: string; institution?: string; avatarUrl?: string | null; hideAvatar?: boolean }
+): Promise<{ ok: boolean; user: Record<string, unknown> }> {
+  const base = normalizeBaseUrl(serverUrl);
+  if (!base) throw new Error('URL server belum diatur.');
+  return fetchJson(`${base}/api/auth/profile`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function forgotPassword(
+  serverUrl: string,
+  email: string
+): Promise<{ ok: boolean; sent?: boolean; message: string }> {
+  const base = normalizeBaseUrl(serverUrl);
+  if (!base) throw new Error('URL server belum diatur.');
+  return fetchJson(`${base}/api/auth/forgot-password`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email }),
+  });
+}
+
+export async function resetPasswordWithOtp(
+  serverUrl: string,
+  payload: { email: string; otp: string; newPassword: string }
+): Promise<{ ok: boolean; message: string }> {
+  const base = normalizeBaseUrl(serverUrl);
+  if (!base) throw new Error('URL server belum diatur.');
+  return fetchJson(`${base}/api/auth/reset-password`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function fetchLicenseStatus(
+  serverUrl: string,
+  params: { email?: string; deviceId?: string }
+): Promise<{
+  paywallEnabled: boolean;
+  mayarCheckoutUrl?: string;
+  claimAvailable?: boolean;
+  license: ProLicenseMeta | null;
+  licenseToken?: string;
+}> {
+  const base = normalizeBaseUrl(serverUrl);
+  if (!base) throw new Error('URL server belum diatur.');
+  const qs = new URLSearchParams();
+  if (params.email) qs.set('email', params.email);
+  if (params.deviceId) qs.set('deviceId', params.deviceId);
+  return fetchJson(`${base}/api/license/status?${qs.toString()}`);
+}
+
+export async function redeemLicenseCode(
+  serverUrl: string,
+  payload: { code: string; email?: string; deviceId?: string }
+): Promise<{ ok: boolean; paywallEnabled: boolean; license: ProLicenseMeta; licenseToken: string }> {
+  const base = normalizeBaseUrl(serverUrl);
+  if (!base) throw new Error('URL server belum diatur.');
+  return fetchJson(`${base}/api/license/redeem`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function claimFreePro(
+  serverUrl: string,
+  payload: { email: string; deviceId?: string; projectId?: string }
+): Promise<{ ok: boolean; paywallEnabled: boolean; claimAvailable: boolean; license: ProLicenseMeta; licenseToken: string }> {
+  const base = normalizeBaseUrl(serverUrl);
+  if (!base) throw new Error('URL server belum diatur.');
+  return fetchJson(`${base}/api/license/claim-free`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function unlockProProject(
+  serverUrl: string,
+  payload: { code: string; projectId: string }
+): Promise<{ ok: boolean; license: ProLicenseMeta; licenseToken: string }> {
+  const base = normalizeBaseUrl(serverUrl);
+  if (!base) throw new Error('URL server belum diatur.');
+  return fetchJson(`${base}/api/license/unlock-project`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
   });
 }

@@ -4,6 +4,7 @@ import { AlertTriangle, CheckCircle2, Download, LogIn, ShieldAlert, UserPlus, X 
 import { APP_VERSION } from '../services/appUpdater';
 import { SYSTEM_CONFIG } from '../services/appConfig';
 import { OAUTH_REDIRECT_STARTED } from '../services/googleDriveBackup';
+import { forgotPassword, resetPasswordWithOtp } from '../services/serverApi';
 import { BrandMark } from './BrandMark';
 
 export interface RegisterFormPayload {
@@ -68,6 +69,12 @@ export function OpeningScreen({
   const [confirmPassword, setConfirmPassword] = useState('');
 
   const [joinCode, setJoinCode] = useState('');
+  const [forgotOpen, setForgotOpen] = useState(false);
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [forgotOtp, setForgotOtp] = useState('');
+  const [forgotNewPw, setForgotNewPw] = useState('');
+  const [forgotSent, setForgotSent] = useState(false);
+  const [forgotMsg, setForgotMsg] = useState('');
   const [joinName, setJoinName] = useState('');
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -285,6 +292,101 @@ export function OpeningScreen({
                 <LogIn size={16} /> {busy ? 'Memproses...' : 'Login'}
               </button>
             </form>
+
+            <div style={{ textAlign: 'right', marginTop: 8 }}>
+              <button
+                type="button"
+                onClick={() => {
+                  setForgotOpen((v) => !v);
+                  setForgotMsg('');
+                }}
+                style={{ background: 'none', border: 'none', color: 'var(--leaf)', fontSize: 12.5, fontWeight: 700, cursor: 'pointer' }}
+              >
+                {forgotOpen ? 'Tutup Reset Password' : 'Lupa Password?'}
+              </button>
+            </div>
+
+            {forgotOpen && (
+              <div className="card" style={{ marginTop: 10, background: 'var(--surface-muted)', padding: 12 }}>
+                <div style={{ fontWeight: 700, fontSize: 13.5, marginBottom: 6 }}>Reset Password via Email OTP</div>
+                <div className="field-group" style={{ marginBottom: 8 }}>
+                  <input
+                    type="email"
+                    className="input"
+                    placeholder="Email akun terdaftar"
+                    value={forgotEmail}
+                    onChange={(e) => setForgotEmail(e.target.value)}
+                  />
+                </div>
+                {!forgotSent ? (
+                  <button
+                    type="button"
+                    className="btn btn--secondary btn--sm btn--full"
+                    disabled={busy || !forgotEmail.trim()}
+                    onClick={async () => {
+                      setBusy(true);
+                      setErrorMsg('');
+                      try {
+                        const res = await forgotPassword(SYSTEM_CONFIG.serverUrl, forgotEmail.trim());
+                        setForgotSent(true);
+                        setForgotMsg(res.message);
+                      } catch (err) {
+                        setErrorMsg(err instanceof Error ? err.message : 'Gagal mengirim OTP.');
+                      } finally {
+                        setBusy(false);
+                      }
+                    }}
+                  >
+                    Kirim Kode OTP
+                  </button>
+                ) : (
+                  <>
+                    <div className="grid-2" style={{ marginBottom: 8 }}>
+                      <input
+                        className="input mono"
+                        placeholder="Kode OTP 6 digit"
+                        value={forgotOtp}
+                        onChange={(e) => setForgotOtp(e.target.value)}
+                      />
+                      <input
+                        type="password"
+                        className="input"
+                        placeholder="Password baru (min 6)"
+                        value={forgotNewPw}
+                        onChange={(e) => setForgotNewPw(e.target.value)}
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn--primary btn--sm btn--full"
+                      disabled={busy || !forgotOtp.trim() || forgotNewPw.length < 6}
+                      onClick={async () => {
+                        setBusy(true);
+                        setErrorMsg('');
+                        try {
+                          const res = await resetPasswordWithOtp(SYSTEM_CONFIG.serverUrl, {
+                            email: forgotEmail.trim(),
+                            otp: forgotOtp.trim(),
+                            newPassword: forgotNewPw,
+                          });
+                          setForgotMsg(res.message);
+                          setForgotSent(false);
+                          setForgotOtp('');
+                          setForgotNewPw('');
+                        } catch (err) {
+                          setErrorMsg(err instanceof Error ? err.message : 'Gagal reset password.');
+                        } finally {
+                          setBusy(false);
+                        }
+                      }}
+                    >
+                      Simpan Password Baru
+                    </button>
+                  </>
+                )}
+                {forgotMsg && <div className="field-hint" style={{ color: 'var(--leaf)', marginTop: 6 }}>{forgotMsg}</div>}
+              </div>
+            )}
 
             <div style={{ textAlign: 'center', margin: '12px 0', fontSize: 13, color: 'var(--ink-soft)' }}>
               Belum punya akun?{' '}
