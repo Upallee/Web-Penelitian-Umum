@@ -239,7 +239,7 @@ export function OpeningScreen({
 
   return (
     <div className="opening-screen">
-      <div className="opening-card opening-card--glow">
+      <div className="opening-card">
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
           <BrandMark size={46} iconSize={24} radius={14} />
           <div>
@@ -268,7 +268,7 @@ export function OpeningScreen({
               setErrorMsg('');
             }}
           >
-            Login
+            Masuk
           </button>
           <button
             type="button"
@@ -345,7 +345,7 @@ export function OpeningScreen({
                 />
               </div>
               <button type="submit" className="btn btn--primary btn--full" disabled={busy}>
-                <LogIn size={16} /> {busy ? 'Memproses...' : 'Login'}
+                <LogIn size={16} /> {busy ? 'Memproses...' : 'Masuk'}
               </button>
             </form>
 

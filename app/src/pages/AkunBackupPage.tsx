@@ -484,13 +484,20 @@ export function AkunBackupPage({
                             onClick={async () => {
                               setBusy(true);
                               try {
+                                let googleToken = getCachedGoogleToken();
+                                const refreshTok = getRefreshSessionToken();
+                                if (!googleToken && !refreshTok && !settings.session?.token && effectiveClientId) {
+                                  googleToken = await requestGoogleDriveToken(effectiveClientId, {
+                                    serverUrl: effectiveServerUrl,
+                                  });
+                                }
                                 const res = await setupGoogleCredentials(effectiveServerUrl, {
                                   email: settings.localProfile?.email,
                                   name: credName.trim() || settings.localProfile?.name,
                                   username: credUsername.trim(),
                                   password: credPassword,
-                                  googleAccessToken: getCachedGoogleToken(),
-                                  refreshSessionToken: getRefreshSessionToken(),
+                                  googleAccessToken: googleToken,
+                                  refreshSessionToken: refreshTok,
                                   bearerToken: settings.session?.token,
                                 });
                                 await onUpdateSettings({

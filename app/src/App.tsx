@@ -46,8 +46,8 @@ import {
   consumeGoogleOAuthRedirectFromUrl,
   downloadBackupFromGoogleDrive,
   exchangeGoogleAuthCode,
+  requestGoogleDriveToken,
   restoreBackupBundle,
-  signInWithGoogleAndCollectSave,
   uploadBackupToGoogleDrive,
 } from './services/googleDriveBackup';
 import {
@@ -542,7 +542,7 @@ function AppContent() {
       setEditingProject(null);
       return;
     }
-    if (!settings.hasSeenOpening) {
+    if (!settings.hasSeenOpening && !handoffLoading) {
       setExitConfirmOpen(true);
       return;
     }
@@ -643,7 +643,7 @@ function AppContent() {
     );
   }
 
-  if (!settings.hasSeenOpening) {
+  if (!settings.hasSeenOpening && !handoffLoading) {
     return (
       <>
         <OpeningScreen
@@ -701,11 +701,16 @@ function AppContent() {
           }}
           onGoogleLogin={async (clientId) => {
             const serverBase = settings.serverUrl || SYSTEM_CONFIG.serverUrl;
-            const res = await signInWithGoogleAndCollectSave(clientId, serverBase);
+            const accessToken = await requestGoogleDriveToken(clientId, {
+              pendingAction: 'login',
+              serverUrl: serverBase,
+              forceFresh: true,
+            });
             setHandoffLoading(true);
             setAkunCategory(null);
             setTab('beranda');
             try {
+              const res = await completeGoogleLoginWithToken(accessToken);
               await persistGoogleSessionAndTelemetry(serverBase, res.profile, true);
               await autoSyncService
                 .syncAllUserProjects(serverBase, { googleAccessToken: res.accessToken })
@@ -714,7 +719,7 @@ function AppContent() {
               if (res.restored.found) {
                 showToast(`Login Google berhasil! ${res.restored.projects} Project & ${res.restored.entries} entri dipulihkan.`, 'success');
               } else {
-                showToast(`Login sebagai ${res.profile.name} berhasil!`, 'success');
+                showToast(`Masuk sebagai ${res.profile.name} berhasil!`, 'success');
               }
             } finally {
               setHandoffLoading(false);
@@ -764,7 +769,7 @@ function AppContent() {
     'Lokal';
 
   return (
-    <div className="app-shell shared-handoff-enter">
+    <div className="app-shell">
       <header className="top-bar">
         <div
           className="brand-cluster"
@@ -811,7 +816,7 @@ function AppContent() {
         </div>
       </header>
 
-      <main>
+      <main className="shared-handoff-enter">
         {handoffLoading ? (
           <div className="page-container">
             <div className="skeleton-card" style={{ height: 158 }} />
