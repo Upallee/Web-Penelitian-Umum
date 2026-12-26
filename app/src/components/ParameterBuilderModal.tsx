@@ -14,6 +14,7 @@ interface Props {
   open: boolean;
   initialSchema?: ParameterSchema | null;
   defaultCommodity?: string;
+  defaultSampleCount?: number;
   onClose: () => void;
   onSave: (schema: ParameterSchema, shareToServer: boolean, meta: { commodity: string; description: string }) => Promise<void>;
 }
@@ -22,6 +23,7 @@ export function ParameterBuilderModal({
   open,
   initialSchema,
   defaultCommodity = 'Umum',
+  defaultSampleCount = 4,
   onClose,
   onSave,
 }: Props) {
@@ -30,6 +32,7 @@ export function ParameterBuilderModal({
   const [commodity, setCommodity] = useState(defaultCommodity);
   const [description, setDescription] = useState('');
   const [scope, setScope] = useState<ParameterScope>('per_sampel');
+  const [sampleCount, setSampleCount] = useState<number>(defaultSampleCount);
   const [inputType, setInputType] = useState<ParameterInputType>('number');
   const [unit, setUnit] = useState('cm');
   const [step, setStep] = useState(0.5);
@@ -58,6 +61,7 @@ export function ParameterBuilderModal({
       setName(initialSchema.name);
       setCategory(initialSchema.category);
       setScope(initialSchema.scope);
+      setSampleCount(initialSchema.sampleCount ?? defaultSampleCount);
       setInputType(initialSchema.inputType);
       setUnit(initialSchema.unit || '');
       setStep(initialSchema.step ?? 0.5);
@@ -78,6 +82,7 @@ export function ParameterBuilderModal({
       setCommodity(defaultCommodity);
       setDescription('');
       setScope('per_sampel');
+      setSampleCount(defaultSampleCount);
       setInputType('number');
       setUnit('cm');
       setStep(0.5);
@@ -90,7 +95,7 @@ export function ParameterBuilderModal({
       setAllowPhoto(false);
       setAllowNote(true);
     }
-  }, [open, initialSchema, defaultCommodity]);
+  }, [open, initialSchema, defaultCommodity, defaultSampleCount]);
 
   if (!open) return null;
 
@@ -127,6 +132,7 @@ export function ParameterBuilderModal({
         name: name.trim(),
         category,
         scope,
+        sampleCount: scope === 'per_sampel' ? Math.max(1, Math.min(30, Number(sampleCount) || defaultSampleCount)) : undefined,
         inputType,
         unit: unit.trim(),
         step: Number(step) || 0.1,
@@ -225,6 +231,22 @@ export function ParameterBuilderModal({
                 Global / Harian
               </button>
             </div>
+            {scope === 'per_sampel' && (
+              <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 10 }}>
+                <label className="field-label" style={{ margin: 0, whiteSpace: 'nowrap' }}>
+                  Jumlah Tanaman Sampel (S1..Sn)
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={30}
+                  className="input mono"
+                  style={{ maxWidth: 96 }}
+                  value={sampleCount}
+                  onChange={(e) => setSampleCount(Number(e.target.value))}
+                />
+              </div>
+            )}
           </div>
 
           <div className="field-group">

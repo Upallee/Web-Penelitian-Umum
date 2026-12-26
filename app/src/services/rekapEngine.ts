@@ -9,6 +9,7 @@ import type {
 } from '../types/research';
 import {
   formatTreatmentDisplay,
+  getParamSampleCount,
   getReplicationLabels,
   getTreatmentCombinations,
   isTwoFactorDesign,
@@ -97,7 +98,7 @@ export function buildRekapForParameter(
 
   const combos = getTreatmentCombinations(project);
   const reps = getReplicationLabels(project.replications);
-  const sampleCount = param.scope === 'per_sampel' ? project.samplesPerPlot : 1;
+  const sampleCount = getParamSampleCount(project, param);
 
   const entryMap = new Map<string, number>();
   for (const e of paramEntries) {
@@ -329,7 +330,7 @@ export async function buildProjectWorkbook(
       colCursor = avgCol + 3; // 2 empty columns spacing
 
       // Detail per Replication tables side-by-side
-      const sampleCount = param.scope === 'per_sampel' ? project.samplesPerPlot : 1;
+      const sampleCount = getParamSampleCount(project, param);
       const sampleLabels =
         param.scope === 'per_sampel'
           ? Array.from({ length: sampleCount }, (_, i) => `S${i + 1}`)

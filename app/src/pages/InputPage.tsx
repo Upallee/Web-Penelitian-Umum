@@ -8,7 +8,7 @@ import type {
   PlantStatusRecord,
   ResearchProject,
 } from '../types/research';
-import { getTreatmentCombinations } from '../utils/designUtils';
+import { getParamSampleCount, getTreatmentCombinations } from '../utils/designUtils';
 
 interface Props {
   project: ResearchProject | null;
@@ -103,7 +103,7 @@ export function InputPage({
                   const slots = param.scheduleMode === 'hst' && param.hstSchedule.length > 0 ? param.hstSchedule.length : 1;
                   const total =
                     param.scope === 'per_sampel'
-                      ? totalPlots * project.samplesPerPlot * slots
+                      ? totalPlots * getParamSampleCount(project, param) * slots
                       : param.scope === 'per_petak'
                         ? totalPlots * slots
                         : null;

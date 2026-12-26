@@ -11,6 +11,7 @@ import {
   buildPlotCode,
   calculateHst,
   formatTreatmentDisplay,
+  getParamSampleCount,
   getTreatmentCombinations,
   isRalDesign,
   isTwoFactorDesign,
@@ -78,7 +79,7 @@ export function BerandaPage({
         const slotsCount = p.scheduleMode === 'hst' && p.hstSchedule.length > 0 ? p.hstSchedule.length : 1;
         const unitCount =
           p.scope === 'per_sampel'
-            ? totalPlots * activeProject.samplesPerPlot
+            ? totalPlots * getParamSampleCount(activeProject, p)
             : p.scope === 'per_petak'
               ? totalPlots
               : 1;
@@ -263,7 +264,7 @@ export function BerandaPage({
             if (!isDueHst && !isDaily) return null;
             const unitCount =
               p.scope === 'per_sampel'
-                ? totalPlots * activeProject.samplesPerPlot
+                ? totalPlots * getParamSampleCount(activeProject, p)
                 : p.scope === 'per_petak'
                   ? totalPlots
                   : (p.dailySlots?.length || 1);

@@ -14,7 +14,7 @@ import {
   formatScheduleLabel,
   getScheduleSlotsForParam,
 } from '../services/rekapEngine';
-import { formatPlotDisplay, getReplicationLabels, isTwoFactorDesign } from '../utils/designUtils';
+import { formatPlotDisplay, getParamSampleCount, getReplicationLabels, isTwoFactorDesign } from '../utils/designUtils';
 import { PhotoPreviewModal } from '../components/PhotoPreviewModal';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { StatistikSection } from '../components/StatistikSection';
@@ -134,7 +134,7 @@ export function RekapPage({ project, parameters, entries, labelMode, settings, o
     if (!rekapData) return;
     const sampleHeaders =
       selectedParam?.scope === 'per_sampel'
-        ? Array.from({ length: project.samplesPerPlot }, (_, i) => `S${i + 1}`)
+        ? Array.from({ length: getParamSampleCount(project, selectedParam) }, (_, i) => `S${i + 1}`)
         : ['Nilai'];
     const header = ['Perlakuan', ...sampleHeaders, 'Jumlah', 'Rata-rata'].join('\t');
     const lines = (rekapData.byRep[rep] || []).map((row) =>
@@ -324,7 +324,7 @@ export function RekapPage({ project, parameters, entries, labelMode, settings, o
                     <tr>
                       <th>Perlakuan</th>
                       {(selectedParam?.scope === 'per_sampel'
-                        ? Array.from({ length: project.samplesPerPlot }, (_, i) => `S${i + 1}`)
+                        ? Array.from({ length: getParamSampleCount(project, selectedParam) }, (_, i) => `S${i + 1}`)
                         : ['Nilai']
                       ).map((lbl) => (
                         <th key={lbl} className="num">{lbl}</th>
@@ -465,7 +465,7 @@ export function RekapPage({ project, parameters, entries, labelMode, settings, o
                       onChange={(e) => setPhotoSample(e.target.value)}
                     >
                       <option value="all">Semua Sampel</option>
-                      {Array.from({ length: project.samplesPerPlot }, (_, i) => (
+                      {Array.from({ length: selectedParam ? getParamSampleCount(project, selectedParam) : project.samplesPerPlot }, (_, i) => (
                         <option key={i + 1} value={String(i + 1)}>
                           Sampel {i + 1}
                         </option>

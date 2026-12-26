@@ -20,6 +20,7 @@ import {
   calculateHst,
   findExistingEntry,
   formatTreatmentDisplay,
+  getParamSampleCount,
   getReplicationLabels,
   isPlantDeadForSchedule,
   isTwoFactorDesign,
@@ -333,7 +334,8 @@ export function FieldObservationView({
 
   const advanceNext = () => {
     if (parameter.scope === 'per_sampel') {
-      if (sampleIndex < project.samplesPerPlot) {
+      const paramSamples = getParamSampleCount(project, parameter);
+      if (sampleIndex < paramSamples) {
         setSampleIndex(sampleIndex + 1);
       } else {
         setSampleIndex(1);
@@ -476,7 +478,7 @@ export function FieldObservationView({
                 </button>
               </div>
               <div className="chip-row">
-                {Array.from({ length: project.samplesPerPlot }, (_, i) => i + 1).map((n) => {
+                {Array.from({ length: getParamSampleCount(project, parameter) }, (_, i) => i + 1).map((n) => {
                   const isFilled = filledSlotEntries.some(
                     (e) => e.plotCode === plotCode && e.sampleIndex === n
                   );

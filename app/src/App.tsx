@@ -1067,6 +1067,7 @@ function AppContent() {
           open={builderOpen}
           initialSchema={clonedSchema}
           defaultCommodity={activeProject?.commodity || 'Umum'}
+          defaultSampleCount={activeProject?.samplesPerPlot || 4}
           onClose={() => {
             setBuilderOpen(false);
             setEditingParam(null);

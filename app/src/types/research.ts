@@ -65,6 +65,7 @@ export interface ParameterSchema {
   name: string;
   category: ParameterCategory;
   scope: ParameterScope;
+  sampleCount?: number;
   inputType: ParameterInputType;
   unit: string;
   step?: number;

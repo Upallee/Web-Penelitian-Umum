@@ -130,6 +130,15 @@ export function isPlantDeadForSchedule(
   return true;
 }
 
+export function getParamSampleCount(
+  project: Pick<ResearchProject, 'samplesPerPlot'>,
+  param: { scope: string; sampleCount?: number }
+): number {
+  if (param.scope !== 'per_sampel') return 1;
+  if (param.sampleCount && param.sampleCount > 0) return param.sampleCount;
+  return Math.max(1, project.samplesPerPlot || 1);
+}
+
 export function findExistingEntry(
   entries: ObservationEntry[],
   parameterId: string,
